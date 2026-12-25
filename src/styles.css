@@ -21,6 +21,7 @@ button { cursor: pointer; }
 .rail { width: 76px; position: fixed; inset: 0 auto 0 0; z-index: 4; display: flex; flex-direction: column; align-items: center; padding: 18px 10px 20px; background: linear-gradient(160deg, #65304d, #48263f 60%, #38243d); box-shadow: 3px 0 20px #572a4816; }
 .rail-brand { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 17px; color: #8d3767; background: linear-gradient(135deg, #efacd0, #fff2f8 35%, #d973a7 68%, #f7c7df); border: 1px solid #fff9; box-shadow: inset 0 1px 3px #fff, 0 5px 13px #2c17293d; }
 .rail-actions { display: flex; flex-direction: column; gap: 14px; margin-top: 57px; }
+.rail-task-anchor { position: relative; width: 54px; height: 54px; }
 .rail-button { width: 54px; height: 54px; padding: 0; display: grid; place-items: center; border: 1px solid transparent; border-radius: 17px; color: #e8cdda; background: transparent; transition: background .18s, transform .18s, color .18s; }
 .rail-button:hover { color: #fff; background: #ffffff14; }
 .rail-button.selected { color: #fff4fa; background: linear-gradient(135deg, #f3bdd6 0%, #d579a8 42%, #a84678 100%); border-color: #ffe6f3a6; box-shadow: inset 0 1px 2px #fff9, 0 5px 15px #27162755; }
@@ -71,6 +72,14 @@ button { cursor: pointer; }
 .extension-dialog { width: min(100%, 360px); position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 30px; border: 1px solid #efd6e4; border-radius: 22px; background: #fffafd; box-shadow: 0 20px 60px #26172970; text-align: center; }
 .extension-dialog h2 { margin: 0; color: #59374d; font: 800 19px 'Nunito', sans-serif; }.extension-dialog p { margin: 0 0 4px; color: #a18596; font-size: 12px; }.extension-dialog .primary-button { width: 100%; }
 .dialog-heart { color: #d36d9c; font-size: 32px; }.dialog-close { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid #f0e2e9; border-radius: 9px; color: #a48395; background: white; }
+.login-task-prompt { width: min(280px, calc(100vw - 104px)); position: absolute; z-index: 20; top: 50%; left: calc(100% + 14px); transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 19px 17px 14px; border: 1px solid #efd6e4; border-radius: 17px; color: #59374d; background: linear-gradient(145deg, #fff, #fff5fa); box-shadow: 0 14px 34px #26172930; text-align: center; }
+.login-task-prompt::before { position: absolute; top: calc(50% - 7px); left: -8px; width: 14px; height: 14px; content: ""; transform: rotate(45deg); border-left: 1px solid #efd6e4; border-bottom: 1px solid #efd6e4; background: #fffafd; }
+.login-task-prompt .dialog-heart { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: #fbe8f1; }
+.login-task-prompt h2 { margin: 0; color: #59374d; font: 800 15px 'Nunito', sans-serif; }
+.login-task-prompt p { margin: 0; color: #a18596; font-size: 10px; line-height: 1.5; }
+.login-task-prompt .primary-button { width: 100%; min-height: 36px; }
+.login-task-dismiss { position: absolute; top: 7px; right: 7px; width: 25px; height: 25px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; color: #a48395; background: transparent; }
+.login-task-later { padding: 3px 6px; border: 0; color: #a18596; background: transparent; font-size: 9px; }
 .content-view { max-width: 1080px; margin: 0 auto; padding: 44px 0; }
 .view-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 23px; }
 .view-heading h1 { margin-top: 7px; }.view-heading .primary-button { flex: 0 0 auto; }.view-heading p { margin-top: 3px; }
@@ -91,7 +100,7 @@ button { cursor: pointer; }
 .step-edit { min-width: 0; padding: 2px 0; border: 0; color: #896f7e; background: transparent; text-align: left; font-size: 9px; }.step-done .step-edit { color: #b59fac; text-decoration: line-through; }.task-step-row input { min-width: 0; flex: 1; border: 1px solid #e8c5d7; border-radius: 5px; padding: 4px 6px; color: #62475a; font-size: 9px; }
 .skip-step { margin-left: auto; padding: 3px 5px; border: 0; color: #bd7c9f; background: transparent; font-size: 8px; }.skip-step:hover { color: #a23d70; text-decoration: underline; }
 .task-side { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }.deadline-chip { padding: 5px 8px; border-radius: 7px; color: #a15a7f; background: #fff1f7; font-size: 8px; font-weight: 700; }
-.priority-label { display: flex; align-items: center; gap: 7px; color: #a18897; font-size: 9px; }.priority-label select { border: 1px solid #f0e1e9; border-radius: 7px; padding: 5px 6px; color: #805a70; background: #fffafd; font-size: 9px; }
+.priority-rating { display: flex; align-items: center; gap: 2px; color: #a18897; font-size: 9px; }.priority-rating > span { margin-right: 3px; }.priority-rating button { width: 21px; height: 25px; display: grid; place-items: center; padding: 0; border: 0; color: #d2b6c5; background: transparent; }.priority-rating button.selected { color: #c77a9e; }.priority-rating button:disabled { cursor: default; }
 .choose-task { padding: 5px 0; border: 0; color: #bd5688; background: transparent; font-size: 9px; font-weight: 700; }.choose-task span { margin-left: 3px; font-size: 14px; }.earned-star { display: flex; align-items: center; gap: 4px; color: #aa7a43; font-size: 8px; }
 .stats-view { max-width: 970px; }.stats-view .view-heading { align-items: center; }.stats-sparkle { color: #d27da4; }
 .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
@@ -147,6 +156,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .notification-badge { display: none; }
   .logout-button { min-height: 32px; padding: 0 8px; font-size: 9px; }
   .rail { width: 62px; padding: 14px 6px; }
+  .rail-task-anchor { width: 48px; height: 48px; }
   .rail-brand { width: 43px; height: 43px; border-radius: 15px; }
   .rail-actions { gap: 10px; margin-top: 42px; }
   .rail-button { width: 48px; height: 48px; border-radius: 15px; }

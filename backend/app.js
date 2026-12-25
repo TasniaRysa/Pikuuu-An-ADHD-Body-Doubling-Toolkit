@@ -23,6 +23,8 @@ const publicUser = (user) => ({
   diamondBalance: user.diamondBalance,
 });
 
+const legacyPriorityForStars = (stars) => stars >= 4 ? "High" : stars <= 2 ? "Low" : "Normal";
+
 const userModels = { User, Task, FocusSession, Notification, Reward };
 
 export function createApp({
@@ -169,11 +171,15 @@ export function createApp({
   }));
 
   app.post("/api/tasks", requireAuth, asyncRoute(async (req, res) => {
-    const { title, priority, deadline, estimatedMinutes, steps } = req.body ?? {};
+    const { title, priority, priorityStars, deadline, estimatedMinutes, steps } = req.body ?? {};
+    if (priorityStars !== undefined && (!Number.isInteger(priorityStars) || priorityStars < 1 || priorityStars > 5)) {
+      return res.status(400).json({ error: "Priority stars must be a whole number from 1 to 5." });
+    }
     const task = await models.Task.create({
       userId: req.session.userId,
       title,
-      priority,
+      priority: Number.isInteger(priorityStars) ? legacyPriorityForStars(priorityStars) : priority,
+      priorityStars,
       deadline: deadline || null,
       estimatedMinutes,
       steps,
@@ -183,12 +189,17 @@ export function createApp({
 
   app.patch("/api/tasks/:taskId", requireAuth, asyncRoute(async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.taskId)) return res.status(400).json({ error: "Invalid task ID." });
+    if (Object.hasOwn(req.body ?? {}, "priorityStars")
+      && (!Number.isInteger(req.body.priorityStars) || req.body.priorityStars < 1 || req.body.priorityStars > 5)) {
+      return res.status(400).json({ error: "Priority stars must be a whole number from 1 to 5." });
+    }
     const updates = {};
-    for (const key of ["title", "priority", "deadline", "estimatedMinutes"]) {
+    for (const key of ["title", "priority", "priorityStars", "deadline", "estimatedMinutes"]) {
       if (Object.hasOwn(req.body ?? {}, key)) updates[key] = key === "title" && typeof req.body[key] === "string"
         ? req.body[key].trim()
         : req.body[key];
     }
+    if (Number.isInteger(updates.priorityStars)) updates.priority = legacyPriorityForStars(updates.priorityStars);
     if (!Object.keys(updates).length) return res.status(400).json({ error: "No editable task fields provided." });
     const task = await models.Task.findOneAndUpdate(
       { _id: req.params.taskId, userId: req.session.userId },

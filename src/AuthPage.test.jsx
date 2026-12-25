@@ -1,14 +1,22 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import AuthPage from "./AuthPage.jsx";
+
+function WelcomePage() {
+  const location = useLocation();
+  return <>
+    <h1>Welcome to your Pinku space</h1>
+    <p data-testid="task-prompt-navigation-state">{String(location.state?.promptToAddTask === true)}</p>
+  </>;
+}
 
 function renderAuthPage() {
   return render(
     <MemoryRouter initialEntries={["/"]}>
       <Routes>
         <Route path="/" element={<AuthPage />} />
-        <Route path="/app" element={<h1>Welcome to your Pinku space</h1>} />
+        <Route path="/app" element={<WelcomePage />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -41,7 +49,24 @@ describe("Pinku landing page authentication", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create my account" }));
 
     expect(await screen.findByRole("heading", { name: "Welcome to your Pinku space" })).toBeInTheDocument();
+    expect(screen.getByTestId("task-prompt-navigation-state")).toHaveTextContent("true");
     expect(fetchMock).toHaveBeenCalledWith("/api/auth/signup", expect.objectContaining({ method: "POST" }));
+  });
+
+  it("asks to add a task after a successful login", async () => {
+    vi.stubGlobal("fetch", vi.fn((url) => Promise.resolve(
+      url === "/api/auth/me"
+        ? jsonResponse(401, { error: "Please sign in." })
+        : jsonResponse(200, { user: { id: "user-1", displayName: "Maya" } }),
+    )));
+    renderAuthPage();
+    fireEvent.click(await screen.findByRole("tab", { name: "Log in" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Log in gently" })).toBeEnabled());
+    fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "maya@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "safe-passphrase-123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Log in gently" }));
+
+    expect(await screen.findByTestId("task-prompt-navigation-state")).toHaveTextContent("true");
   });
 
   it("shows authentication errors without routing away from the form", async () => {

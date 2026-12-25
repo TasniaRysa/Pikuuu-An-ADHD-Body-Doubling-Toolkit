@@ -34,6 +34,7 @@ erDiagram
         ObjectId userId FK
         string title
         string priority
+        int priorityStars
         date deadline
         int estimatedMinutes
         array steps
@@ -78,6 +79,10 @@ store; the session payload contains the user's ID and expires automatically.
 That collection is managed by the session store, not `setup-mongodb.js`.
 
 `tasks.steps` is an array of `{ title, completed, completedAt }` subdocuments.
+Task priority is stored as 1–5 stars (new tasks default to 3); legacy `High`,
+`Normal`, and `Low` priorities display as 5, 3, and 1 stars respectively.
+Unfinished tasks sort by star count first, then by nearest deadline; completed
+tasks remain after unfinished tasks.
 The user's balances are convenient totals; `rewards` is the auditable ledger
 of coin and diamond awards. A focus session records when a timer started, the
 estimated timer duration, and its optional end time. Deadlines and notification

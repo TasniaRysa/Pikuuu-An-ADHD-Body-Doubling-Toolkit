@@ -19,6 +19,7 @@ const collections = {
       userId: { bsonType: "objectId" },
       title: { bsonType: "string", minLength: 1 },
       priority: { enum: ["High", "Normal", "Low"] },
+      priorityStars: { bsonType: ["int", "double"], minimum: 1, maximum: 5, multipleOf: 1 },
       deadline: { bsonType: ["date", "null"] },
       estimatedMinutes: { bsonType: ["int", "double"], minimum: 1 },
       steps: {
@@ -107,7 +108,7 @@ for (const [name, schema] of Object.entries(collections)) {
 }
 
 db.users.createIndex({ email: 1 }, { unique: true });
-db.tasks.createIndex({ userId: 1, completed: 1 });
+db.tasks.createIndex({ userId: 1, completed: 1, priorityStars: -1, deadline: 1 });
 db.focus_sessions.createIndex({ userId: 1, startedAt: -1 });
 db.focus_sessions.createIndex({ userId: 1, taskId: 1, status: 1 });
 db.notifications.createIndex({ userId: 1, readAt: 1, scheduledAt: 1 });

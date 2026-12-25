@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  BarChart3, Check, CheckCircle2, Clock3, Coins, Gem, Heart, ListTodo,
+  BarChart3, Check, CheckCircle2, Clock3, Coins, Gem, Heart, ListTodo, Star,
   Pause, Play, Plus, Sparkles, X,
 } from "lucide-react";
 import mascot from "../assets/character_polished.png";
@@ -22,6 +22,7 @@ async function apiRequest(path, { method = "GET", body } = {}) {
 
 function fromApiTask(task) {
   const deadlineDate = task.deadline ? new Date(task.deadline) : null;
+  const legacyPriorityStars = task.priority === "High" ? 5 : task.priority === "Low" ? 1 : 3;
   return {
     id: task._id,
     title: task.title,
@@ -31,6 +32,7 @@ function fromApiTask(task) {
       : "No deadline",
     deadlineOrder: deadlineDate?.getTime() ?? Number.MAX_SAFE_INTEGER,
     priority: task.priority,
+    priorityStars: task.priorityStars ?? legacyPriorityStars,
     stepIds: task.steps.map((step) => step._id),
     steps: task.steps.map((step) => step.title),
     done: task.steps.flatMap((step, index) => step.completed ? [index] : []),
@@ -46,6 +48,7 @@ const starterTasks = [
     deadline: "Today, 4:00 PM",
     deadlineOrder: 1,
     priority: "High",
+    priorityStars: 5,
     steps: ["Open the project folder", "Read the brief once", "Write one messy sentence"],
     done: [0],
     completed: false,
@@ -57,6 +60,7 @@ const starterTasks = [
     deadline: "No deadline",
     deadlineOrder: Number.MAX_SAFE_INTEGER,
     priority: "Normal",
+    priorityStars: 3,
     steps: ["Pick up one cup", "Put one thing back", "Take a tiny stretch"],
     done: [],
     completed: false,
@@ -68,6 +72,7 @@ const starterTasks = [
     deadline: "Tomorrow",
     deadlineOrder: 2,
     priority: "Normal",
+    priorityStars: 3,
     steps: ["Open the chat", "Think of one kind reply", "Press send"],
     done: [0, 1, 2],
     completed: true,
@@ -76,7 +81,7 @@ const starterTasks = [
 
 const timeLabel = (seconds) => `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 
-function App({ user, onLogout }) {
+function App({ user, onLogout, showLoginTaskPrompt = false }) {
   const [view, setView] = useState("work");
   const [tasks, setTasks] = useState(() => user?.id ? [] : starterTasks);
   const [activeId, setActiveId] = useState(1);
@@ -84,6 +89,7 @@ function App({ user, onLogout }) {
   const [running, setRunning] = useState(false);
   const [expired, setExpired] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [showTaskPrompt, setShowTaskPrompt] = useState(showLoginTaskPrompt);
   const [draftTitle, setDraftTitle] = useState("");
   const [draftMinutes, setDraftMinutes] = useState("20");
   const [draftDeadline, setDraftDeadline] = useState("");
@@ -123,7 +129,7 @@ function App({ user, onLogout }) {
   }, [user?.id]);
 
   const ordered = useMemo(
-    () => [...tasks].sort((a, b) => Number(a.completed) - Number(b.completed) || a.deadlineOrder - b.deadlineOrder || String(a.id).localeCompare(String(b.id))),
+    () => [...tasks].sort((a, b) => Number(a.completed) - Number(b.completed) || b.priorityStars - a.priorityStars || a.deadlineOrder - b.deadlineOrder || String(a.id).localeCompare(String(b.id))),
     [tasks],
   );
   const activeTask = tasks.find((task) => task.id === activeId && !task.completed)
@@ -238,6 +244,7 @@ function App({ user, onLogout }) {
             estimatedMinutes: duration,
             deadline: date?.toISOString() ?? null,
             priority: "Normal",
+            priorityStars: 3,
             steps: ["Open the thing you need", "Do the tiniest first bit", "Take a breath and check in"]
               .map((step) => ({ title: step, completed: false })),
           },
@@ -255,6 +262,7 @@ function App({ user, onLogout }) {
         deadline: date ? date.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "No deadline",
         deadlineOrder: date?.getTime() ?? Number.MAX_SAFE_INTEGER,
         priority: "Normal",
+        priorityStars: 3,
         steps: ["Open the thing you need", "Do the tiniest first bit", "Take a breath and check in"],
         done: [],
         completed: false,
@@ -270,17 +278,17 @@ function App({ user, onLogout }) {
     setMessage("Saved for later. You did the remembering part!");
   }
 
-  async function updatePriority(taskId, priority) {
+  async function updatePriority(taskId, priorityStars) {
     if (user?.id) {
       try {
-        await apiRequest(`/tasks/${taskId}`, { method: "PATCH", body: { priority } });
+        await apiRequest(`/tasks/${taskId}`, { method: "PATCH", body: { priorityStars } });
         setDataError("");
       } catch (error) {
         setDataError(error.message);
         return;
       }
     }
-    setTasks((list) => list.map((task) => task.id === taskId ? { ...task, priority } : task));
+    setTasks((list) => list.map((task) => task.id === taskId ? { ...task, priorityStars } : task));
   }
 
   async function saveEdit(taskId, index) {
@@ -358,7 +366,17 @@ function App({ user, onLogout }) {
         <div className="rail-brand" aria-label="Pinku"><Heart size={22} fill="currentColor" /></div>
         <div className="rail-actions">
           <button className={`rail-button ${view === "work" ? "selected" : ""}`} aria-label="Work with Pinku" title="Work with Pinku" aria-current={view === "work" ? "page" : undefined} onClick={() => setView("work")}><Heart size={22} /></button>
-          <button className={`rail-button ${view === "tasks" ? "selected" : ""}`} aria-label="Task list" title="Task list" aria-current={view === "tasks" ? "page" : undefined} onClick={() => setView("tasks")}><ListTodo size={22} /></button>
+          <div className="rail-task-anchor">
+            <button className={`rail-button ${view === "tasks" ? "selected" : ""}`} aria-label="Task list" title="Task list" aria-current={view === "tasks" ? "page" : undefined} onClick={() => setView("tasks")}><ListTodo size={22} /></button>
+            {showTaskPrompt && <section className="login-task-prompt" role="dialog" aria-label="Want to add a task?">
+              <button className="login-task-dismiss" aria-label="Not now" onClick={() => setShowTaskPrompt(false)}><X size={15} /></button>
+              <span className="dialog-heart"><Heart size={22} fill="currentColor" /></span>
+              <h2>Want to add a task?</h2>
+              <p>Let’s get one little thing onto your list.</p>
+              <button className="primary-button" onClick={() => { setView("tasks"); setAdding(true); setShowTaskPrompt(false); }}>Add a task</button>
+              <button className="login-task-later" onClick={() => setShowTaskPrompt(false)}>Maybe later</button>
+            </section>}
+          </div>
           <button className={`rail-button ${view === "stats" ? "selected" : ""}`} aria-label="Stats" title="Stats" aria-current={view === "stats" ? "page" : undefined} onClick={() => setView("stats")}><BarChart3 size={22} /></button>
         </div>
         <div className="rail-bottom"><span className="rail-gem"><Gem size={18} /></span></div>
@@ -470,7 +488,19 @@ function App({ user, onLogout }) {
                 </div>
                 <div className="task-side">
                   <span className="deadline-chip">{task.deadline}</span>
-                  <label className="priority-label">Priority<select aria-label={`Priority for ${task.title}`} disabled={task.completed} value={task.priority} onChange={(event) => updatePriority(task.id, event.target.value)}><option>High</option><option>Normal</option><option>Low</option></select></label>
+                  <div className="priority-rating" role="radiogroup" aria-label={`Priority for ${task.title}`}>
+                    <span>Priority</span>
+                    {[1, 2, 3, 4, 5].map((value) => <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-label={`Set ${task.title} priority to ${value} ${value === 1 ? "star" : "stars"}`}
+                      aria-checked={task.priorityStars === value}
+                      className={value <= task.priorityStars ? "selected" : ""}
+                      disabled={task.completed}
+                      onClick={() => updatePriority(task.id, value)}
+                    ><Star size={15} fill={value <= task.priorityStars ? "currentColor" : "none"} /></button>)}
+                  </div>
                   {!task.completed && <button className="choose-task" onClick={() => { chooseTask(task); setView("work"); }}>Work with Pinku <span>→</span></button>}
                   {task.completed && <span className="earned-star"><Gem size={14} /> Diamond star earned</span>}
                 </div>

@@ -43,7 +43,7 @@ export default function AuthPage() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Unable to sign in.");
-      navigate("/app", { replace: true });
+      navigate("/app", { replace: true, state: { promptToAddTask: true } });
     } catch (requestError) {
       setError(requestError.message || "Could not reach Pinku. Check your connection and try again.");
     } finally {

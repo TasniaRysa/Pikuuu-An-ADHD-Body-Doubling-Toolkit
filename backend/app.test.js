@@ -42,8 +42,10 @@ function fakeModels() {
         tasks.push(task);
         return task;
       },
-      async findOneAndUpdate({ _id, userId }) {
-        return tasks.find((task) => task._id.toString() === _id && task.userId.toString() === userId.toString()) ?? null;
+      async findOneAndUpdate({ _id, userId }, update) {
+        const task = tasks.find((item) => item._id.toString() === _id && item.userId.toString() === userId.toString()) ?? null;
+        if (task) Object.assign(task, update.$set);
+        return task;
       },
     },
     FocusSession: {},
@@ -157,6 +159,7 @@ describe("Pinku authentication and user data", () => {
       body: {
         title: "First user's task",
         priority: "High",
+        priorityStars: 4,
         estimatedMinutes: 20,
         steps: [],
         userId: models.users[1]._id,
@@ -164,6 +167,22 @@ describe("Pinku authentication and user data", () => {
     });
     expect(createdTask.response.status).toBe(201);
     expect(createdTask.payload.task.userId.toString()).toBe(models.users[0]._id.toString());
+    expect(createdTask.payload.task.priorityStars).toBe(4);
+
+    const invalidPriority = await request("/api/tasks", {
+      method: "POST",
+      cookie: firstUser.cookie,
+      body: { title: "Invalid priority", priorityStars: 6, estimatedMinutes: 20, steps: [] },
+    });
+    expect(invalidPriority.response.status).toBe(400);
+
+    const changedPriority = await request(`/api/tasks/${createdTask.payload.task._id}`, {
+      method: "PATCH",
+      cookie: firstUser.cookie,
+      body: { priorityStars: 2 },
+    });
+    expect(changedPriority.response.status).toBe(200);
+    expect(changedPriority.payload.task.priorityStars).toBe(2);
 
     const firstList = await request("/api/tasks", { cookie: firstUser.cookie });
     const secondList = await request("/api/tasks", { cookie: secondUser.cookie });
