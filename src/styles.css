@@ -103,6 +103,25 @@ button { cursor: pointer; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #d979a6; outline-offset: 3px; }
 
+.landing-page { min-height: 100svh; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(390px, .8fr); align-items: stretch; gap: clamp(20px, 5vw, 76px); padding: clamp(20px, 4vw, 58px); background: linear-gradient(90deg, #fff6f2b8, #fff6f280 54%, #fff5f7a8), url("./assets/pinku-cloud-background.png") center / cover fixed; }
+.landing-story { min-height: 620px; position: relative; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: clamp(24px, 5vw, 72px); overflow: hidden; border: 1px solid #ffffffa8; border-radius: 34px; background: linear-gradient(145deg, #fff8f0a8, #f7dfe9a6 55%, #fff8f2b8); box-shadow: inset 0 1px 2px #fff, 0 22px 60px #653a4b20; backdrop-filter: blur(7px); }
+.landing-brand { position: absolute; top: 29px; left: 32px; display: flex; align-items: center; gap: 9px; color: #683e59; font: 900 25px 'Nunito', sans-serif; letter-spacing: -.7px; }.landing-brand > span:last-child i { color: #d65b98; font-style: normal; }.landing-brand-icon { width: 37px; height: 37px; display: grid; place-items: center; border: 1px solid #fff; border-radius: 13px; color: #bd4d83; background: linear-gradient(145deg, #fff, #eab3d1); box-shadow: inset 0 1px 2px #fff, 0 4px 12px #73334b20; }
+.landing-copy { position: relative; z-index: 1; max-width: 590px; margin-top: 35px; }.landing-eyebrow { display: inline-flex; align-items: center; gap: 7px; color: #a64f7b; font-size: 10px; font-weight: 800; letter-spacing: 1.6px; }.landing-copy h1 { max-width: 560px; margin: 17px 0 12px; color: #543348; font: 900 clamp(37px, 5.2vw, 70px)/1.04 'Nunito', sans-serif; letter-spacing: -2.1px; text-shadow: 0 2px #ffffff80; }.landing-copy p { max-width: 500px; margin: 0; color: #785d70; font-size: clamp(13px, 1.25vw, 16px); line-height: 1.8; }
+.landing-mascot { position: relative; z-index: 1; align-self: center; width: min(42%, 260px); height: clamp(135px, 19vh, 205px); margin: 13px 0 -4px; object-fit: contain; filter: drop-shadow(0 11px 13px #45213838); }
+.landing-punchline { position: relative; z-index: 1; align-self: center; margin: 0; color: #805e73; text-align: center; font: 600 15px/1.6 'Nunito', sans-serif; }.landing-punchline strong { color: #a34370; font-weight: 900; }.landing-sparkle { position: absolute; color: #bd6591; font-size: 28px; text-shadow: 0 2px 8px #fff; }.sparkle-one { right: 18%; bottom: 32%; }.sparkle-two { left: 15%; bottom: 22%; color: #d190ac; }
+.auth-sidebar { min-height: 620px; position: relative; align-self: center; display: flex; flex-direction: column; justify-content: center; padding: clamp(28px, 4vw, 53px); overflow: hidden; border: 1px solid #fff2f7; border-radius: 29px; color: #fff8fc; background: linear-gradient(130deg, #f8d6e6 0%, #d591b2 10%, #f3c7db 21%, #c2769c 40%, #f2d2e0 52%, #b76691 70%, #e6b4cc 84%, #ad6488 100%); box-shadow: inset 0 1px 2px #fff, inset 0 -2px 5px #5c2e4940, 0 22px 65px #4c254033; }
+.auth-sidebar::before { content: ""; position: absolute; inset: 0; opacity: .2; pointer-events: none; background: repeating-linear-gradient(112deg, #fff7 0, #fff7 1px, transparent 1px, transparent 4px); mix-blend-mode: soft-light; }.auth-panel-highlight { position: absolute; inset: 1px; border: 1px solid #fff8; border-radius: 28px; pointer-events: none; }.auth-heading, .auth-tabs, .auth-form, .auth-privacy { position: relative; z-index: 1; }.auth-overline { color: #fff6fb; font-size: 9px; font-weight: 900; letter-spacing: 1.75px; text-shadow: 0 1px 2px #75395460; }.auth-heading h2 { margin: 12px 0 7px; color: white; font: 900 clamp(25px, 2.6vw, 34px)/1.16 'Nunito', sans-serif; letter-spacing: -.7px; text-shadow: 0 2px 4px #53254248; }.auth-heading p { margin: 0; color: #fff8fc; font-size: 11px; line-height: 1.6; text-shadow: 0 1px 2px #6b355044; }
+.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 25px 0 19px; padding: 4px; border: 1px solid #ffffff66; border-radius: 13px; background: #64345132; box-shadow: inset 0 1px 4px #5b2a4530; }.auth-tabs button { min-height: 37px; border: 1px solid transparent; border-radius: 9px; color: #fff5fa; background: transparent; font-size: 11px; font-weight: 800; }.auth-tabs button.active { border-color: #ffffffa8; color: #864262; background: linear-gradient(145deg, #fff, #f9eaf1); box-shadow: inset 0 1px 2px #fff, 0 2px 7px #5b29452b; }
+.auth-form { display: flex; flex-direction: column; gap: 13px; }.auth-form label { display: flex; flex-direction: column; gap: 6px; color: white; font-size: 10px; font-weight: 800; text-shadow: 0 1px 2px #71395644; }.auth-form input { width: 100%; height: 43px; padding: 0 12px; border: 1px solid #fff9; border-radius: 11px; outline: 0; color: #57364d; background: linear-gradient(145deg, #fff, #fff8fb); box-shadow: inset 0 1px 3px #78506a18, 0 3px 8px #63345116; font-size: 11px; }.auth-form input::placeholder { color: #b89aaa; }.auth-form input:focus { border-color: #fff; box-shadow: 0 0 0 3px #fff6, inset 0 1px 3px #78506a18; }.auth-submit { min-height: 47px; margin-top: 3px; border: 1px solid #ffeaf3; border-radius: 12px; color: #713750; background: linear-gradient(135deg, #fff 0%, #f9eaf1 45%, #edc9da 100%); box-shadow: inset 0 1px 2px #fff, 0 6px 14px #6c325228; font: 900 12px 'Nunito', sans-serif; transition: transform .15s, box-shadow .15s; }.auth-submit:hover:not(:disabled) { transform: translateY(-1px); box-shadow: inset 0 1px 2px #fff, 0 9px 18px #6c325246; }.auth-submit:disabled { cursor: wait; opacity: .8; }.auth-error { margin: 0; padding: 9px 10px; border: 1px solid #fff9; border-radius: 9px; color: #762f4e; background: #fff0f5ed; font-size: 10px; line-height: 1.5; }.auth-privacy { margin: 18px 0 0; color: #fff7fb; text-align: center; font-size: 9px; text-shadow: 0 1px 2px #71395655; }
+.route-loading, .route-error { min-height: 100vh; display: grid; place-content: center; gap: 14px; color: #754a65; text-align: center; }.route-error button { justify-self: center; padding: 9px 14px; border: 1px solid #dda5c0; border-radius: 9px; color: #8b4169; background: #fff7fb; }.topbar-actions { display: flex; align-items: center; gap: 10px; }.user-greeting { color: #85566f; font-size: 10px; font-weight: 800; }.logout-button { min-height: 36px; padding: 0 12px; border: 1px solid #ebd1df; border-radius: 10px; color: #9a5377; background: linear-gradient(145deg, #fff, #fff4f9); font-size: 10px; font-weight: 800; }.notification-badge { color: #ad7090; font-size: 9px; font-weight: 700; }.api-error { margin: 13px 0 0; padding: 9px 12px; border: 1px solid #eac5d6; border-radius: 10px; color: #934368; background: #fff4f8; font-size: 11px; }.loading-message { margin: 40px auto; color: #9c7089; text-align: center; font-size: 12px; }.empty-work { display: flex; flex-direction: column; align-items: center; text-align: center; }.empty-work img { width: 180px; height: 145px; object-fit: contain; }.empty-work h1 { margin: 4px 0; color: #57394d; font: 900 27px 'Nunito', sans-serif; }.empty-work p, .empty-tasks { color: #a08896; font-size: 11px; }.empty-work .primary-button { margin-top: 12px; }
+
+@media (max-width: 800px) {
+  .landing-page { grid-template-columns: 1fr; gap: 17px; padding: 18px; background-attachment: scroll; }
+  .landing-story { min-height: 465px; padding: 55px 32px 28px; }
+  .landing-copy h1 { font-size: clamp(39px, 8vw, 59px); }
+  .landing-mascot { height: 130px; }
+  .auth-sidebar { min-height: auto; width: min(100%, 560px); justify-self: center; padding: 30px; }
+}
 @media (max-width: 800px) {
   .app-content { padding-right: 23px; padding-left: 23px; }
   .work-screen { padding-top: 25px; }
@@ -113,6 +132,20 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .task-side { grid-column: 2; flex-direction: row; align-items: center; justify-content: flex-start; flex-wrap: wrap; }
 }
 @media (max-width: 560px) {
+  .landing-page { padding: 10px; gap: 10px; }
+  .landing-story { min-height: 390px; padding: 63px 21px 22px; border-radius: 24px; }
+  .landing-brand { top: 18px; left: 21px; font-size: 22px; }
+  .landing-copy { margin-top: 13px; }
+  .landing-copy h1 { margin-top: 12px; font-size: 38px; letter-spacing: -1.3px; }
+  .landing-copy p { font-size: 12px; }
+  .landing-mascot { height: 106px; margin-top: 7px; }
+  .landing-punchline { font-size: 13px; }
+  .auth-sidebar { padding: 24px 19px; border-radius: 22px; }
+  .auth-heading h2 { font-size: 25px; }
+  .topbar-actions { gap: 6px; }
+  .user-greeting { display: none; }
+  .notification-badge { display: none; }
+  .logout-button { min-height: 32px; padding: 0 8px; font-size: 9px; }
   .rail { width: 62px; padding: 14px 6px; }
   .rail-brand { width: 43px; height: 43px; border-radius: 15px; }
   .rail-actions { gap: 10px; margin-top: 42px; }

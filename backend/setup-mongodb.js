@@ -109,6 +109,7 @@ for (const [name, schema] of Object.entries(collections)) {
 db.users.createIndex({ email: 1 }, { unique: true });
 db.tasks.createIndex({ userId: 1, completed: 1 });
 db.focus_sessions.createIndex({ userId: 1, startedAt: -1 });
+db.focus_sessions.createIndex({ userId: 1, taskId: 1, status: 1 });
 db.notifications.createIndex({ userId: 1, readAt: 1, scheduledAt: 1 });
 db.rewards.createIndex({ userId: 1, earnedAt: -1 });
 

@@ -28,6 +28,9 @@ version.
 
 ## Features in the current prototype
 
+- **Personal account:** Sign up and log in to keep Pinku data attached to your
+  own account; each account has private tasks, sessions, notifications, and
+  rewards.
 - **Work with Pinku:** Start or pause a gentle countdown while Pinku keeps the
   current tiny step in focus.
 - **Tiny steps:** Complete suggested steps one at a time; edit or skip steps in
@@ -48,45 +51,79 @@ version.
 - JavaScript and CSS
 - Lucide icons
 - Vitest, React Testing Library, and jsdom for UI tests
-
-**Planned for the full-stack milestone:** Node.js, Express.js, MongoDB, and
-Mongoose. These backend technologies are not integrated yet.
+- Node.js, Express, MongoDB Atlas, and Mongoose
+- Argon2id password hashes and MongoDB-backed server sessions
 
 ## Architecture
 
 ```text
 Browser
-└── React + Vite
-    ├── src/App.jsx          Views, task/timer state, and interactions
-    ├── src/styles.css       Responsive metallic-pink interface
-    ├── src/App.test.jsx     UI workflow tests
-    └── assets/              Pinku character and static UI mockup
-
-Planned, not implemented:
-React client → Express/Node API → MongoDB
+├── /                       Cloud-image landing page and signup/login
+└── /app                    Authenticated Pinku workspace
+    └── React + Vite → /api (development proxy)
+                       └── Express → MongoDB Atlas
 ```
 
-The current prototype keeps state in React while the page is open. The
-planned full-stack version will move task and session data behind a validated
-Express API and persist it in MongoDB.
+The API persists users, tasks and tiny steps, focus sessions, notifications,
+and coin/diamond rewards. Each record is scoped to the signed-in user. Passwords
+are stored as Argon2id hashes, and an HttpOnly server-side session cookie keeps
+the browser signed in. The sample streak is still illustrative; email
+verification and password reset are not implemented.
 
 ## Run locally
 
 ### Requirements
 
-- Node.js 18 or newer
+- Node.js 22 or newer
 - npm
+- MongoDB Atlas database and `mongosh` (only if applying the optional database
+  validators/indexes from `backend/setup-mongodb.js`)
 
-### Install and start
+### Configure Atlas and start
 
-From the repository root:
+Create an Atlas database user and allow your current IP under **Network
+Access**. Copy `backend/.env.example` to `backend/.env`, then set `MONGODB_URI`
+to the Atlas connection string and replace `SESSION_SECRET=CHANGE_ME` with a
+private random value of at least 32 characters (for example, two concatenated
+UUIDs). URL-encode special characters in the Atlas database-user password.
+Keep `backend/.env` private; it is ignored by Git.
+
+From the repository root, install dependencies:
 
 ```bash
 npm install
+```
+
+Start the API in one terminal:
+
+```bash
+npm run dev:api
+```
+
+Start the React app in another terminal:
+
+```bash
 npm run dev
 ```
 
-Open the local URL printed by Vite.
+Open the Vite URL (normally `http://localhost:5173`) and create an account.
+After signup or login, Pinku opens at `/app`. During local development, Vite
+proxies `/api` requests to Express on port 3001.
+
+Check Atlas/API connectivity at `http://localhost:3001/api/health`. A ready
+response is HTTP 200 with `{"status":"ready","database":"connected"}`. A
+503/not-ready response means the API cannot currently reach MongoDB. The API
+waits for Atlas during startup; if it cannot connect initially, check the
+terminal error, URI, Atlas database-user credentials, and Network Access IP
+allowlist. Never put the Atlas URI in frontend code or share/commit it.
+
+Mongoose creates collections as the app writes data. To install the explicit
+collection validators and indexes in the ERD, run this optional command from
+PowerShell after setting `MONGODB_URI`:
+
+```powershell
+mongosh "$env:MONGODB_URI" --file backend/setup-mongodb.js
+```
 
 ### Test and build
 
@@ -99,30 +136,21 @@ The production frontend bundle is generated in `dist/`.
 
 ## Current limitations and next steps
 
-- Tasks, timer state, rewards, and the sample streak are not persisted.
-- The task list currently uses example tasks and a simple deadline-based
-  ordering; the displayed manual priority is not yet used for automatic
-  scheduling.
-- There is no Express API, MongoDB connection, authentication, or backend
-  validation yet.
+- The sample streak is illustrative and is not persisted.
+- Task ordering is deadline-based; the displayed manual priority is not yet
+  used for automatic scheduling.
+- Email verification and password reset are not implemented.
 - The compact navigation rail is part of the browser UI; it does not remain
   open after the app is closed.
-
-Planned work: add an Express API and MongoDB models, persist tasks and active
-sessions, validate inputs and return consistent errors, then add backend/API
-tests and verify the end-to-end workflows.
 
 ## MongoDB Atlas ERD and connection check
 
 The database ERD and MongoDB collection setup script are in
 [`docs/erd.md`](docs/erd.md) and [`backend/setup-mongodb.js`](backend/setup-mongodb.js).
-In PowerShell, set `MONGODB_URI` to your Atlas connection string, then run
-`mongosh "$env:MONGODB_URI" --file backend/setup-mongodb.js` to ping the
-database and create the validated collections and indexes. A success message
-confirms Atlas accepted the connection; `ok: 1` from the ping is the direct
-connectivity check. Atlas must have a database user configured and your current
-IP allowed under Network Access. This sets up the database only; the React
-prototype does not yet read or write these collections.
+Mongoose creates collections as Pinku first writes data. The API uses the same
+Atlas database for account and app data; the API health URL above is the
+connection check. To apply the explicit collection validators and indexes
+instead, follow the optional `mongosh` setup command in the local setup steps.
 
 ## Development with Code0
 
@@ -132,10 +160,7 @@ following examples distinguish assistance from verification:
 | Development activity | How Code0 helped | Independent check and outcome |
 | --- | --- | --- |
 | Clarifying the user workflow | Helped organize task capture, optional deadlines, estimated time, tiny steps, rewards, and the timer-expiry prompt into requirements. | The user clarified the priority tie-break, what happens when a timer prompt is missed, and that steps can be edited or skipped. The UI scope follows those decisions. |
-| Exploring the interface direction | Helped create a static screen concept from the supplied mascot and reference screenshots. | The generated PNG was opened and visually inspected. It is included above as a design preview, not presented as a running-app screenshot. |
-| Implementing the React prototype | Helped build the three views, icon-only navigation, timer, task interactions, and styling. | The implementation includes React Testing Library cases for initial navigation, switching views, adding a task, completing a step, and timer controls. Run `npm test` locally to verify them; test results are not claimed here. |
+| Implementing the Pinku account flow | Added the cloud-background landing page, signup/login, MongoDB-backed sessions and user-scoped task/reward APIs, then connected the existing app UI to them. | `npm test` passed 11 tests and `npm run build` completed. The Atlas connection was not tested here; use `/api/health` with your configured Atlas URI. |
 
-Code0-generated code was reviewed against the requested flows. The React tests
-are intended as a repeatable check; the full-stack API/database behavior still
-needs to be implemented and tested before this project meets the complete
-MERN assessment requirements.
+The backend auth tests use isolated test models; they do not require or verify
+the user's live Atlas cluster.

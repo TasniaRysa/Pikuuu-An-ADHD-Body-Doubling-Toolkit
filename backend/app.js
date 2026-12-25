@@ -1,0 +1,394 @@
+import argon2 from "argon2";
+import MongoStore from "connect-mongo";
+import express from "express";
+import { rateLimit } from "express-rate-limit";
+import session from "express-session";
+import helmet from "helmet";
+import mongoose from "mongoose";
+import FocusSession from "./models/FocusSession.js";
+import Notification from "./models/Notification.js";
+import Reward from "./models/Reward.js";
+import Task from "./models/Task.js";
+import User from "./models/User.js";
+
+const asyncRoute = (handler) => (req, res, next) => {
+  Promise.resolve(handler(req, res, next)).catch(next);
+};
+
+const publicUser = (user) => ({
+  id: user._id.toString(),
+  email: user.email,
+  displayName: user.displayName,
+  coinBalance: user.coinBalance,
+  diamondBalance: user.diamondBalance,
+});
+
+const userModels = { User, Task, FocusSession, Notification, Reward };
+
+export function createApp({
+  sessionSecret = process.env.SESSION_SECRET,
+  appOrigin = process.env.APP_ORIGIN ?? "http://localhost:5173",
+  sessionStore,
+  getDatabaseState = () => mongoose.connection.readyState,
+  models = userModels,
+} = {}) {
+  if (!sessionSecret || sessionSecret.length < 32) {
+    throw new Error("SESSION_SECRET must be set to at least 32 characters.");
+  }
+
+  const expectedOrigin = new URL(appOrigin).origin;
+  const app = express();
+  app.disable("x-powered-by");
+  app.use(helmet({
+    contentSecurityPolicy: {
+      directives: {
+        ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+        "style-src": ["'self'", "https://fonts.googleapis.com"],
+        "font-src": ["'self'", "https://fonts.gstatic.com", "data:"],
+      },
+    },
+  }));
+  app.use(express.json({ limit: "16kb" }));
+  app.use("/api", (req, res, next) => {
+    if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
+    if (req.get("origin") !== expectedOrigin) {
+      return res.status(403).json({ error: "Request origin is not allowed." });
+    }
+    return next();
+  });
+  app.use(session({
+    name: "pinku.sid",
+    secret: sessionSecret,
+    store: sessionStore,
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    },
+  }));
+
+  app.get("/api/health", (_req, res) => {
+    const databaseReady = getDatabaseState() === 1;
+    res.status(databaseReady ? 200 : 503).json({
+      status: databaseReady ? "ready" : "not_ready",
+      database: databaseReady ? "connected" : "disconnected",
+    });
+  });
+
+  const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { error: "Too many attempts. Please try again later." },
+  });
+
+  const requireAuth = (req, res, next) => {
+    if (!req.session.userId) return res.status(401).json({ error: "Please sign in." });
+    return next();
+  };
+
+  const regenerateSession = (req) => new Promise((resolve, reject) => {
+    req.session.regenerate((error) => error ? reject(error) : resolve());
+  });
+  const saveSession = (req) => new Promise((resolve, reject) => {
+    req.session.save((error) => error ? reject(error) : resolve());
+  });
+
+  app.post("/api/auth/signup", authLimiter, asyncRoute(async (req, res) => {
+    const displayName = typeof req.body?.displayName === "string" ? req.body.displayName.trim() : "";
+    const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    const password = req.body?.password;
+    if (
+      !displayName || displayName.length > 80 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
+      typeof password !== "string" || password.length < 8 || password.length > 128
+    ) {
+      return res.status(400).json({ error: "Enter a name, valid email, and password of 8–128 characters." });
+    }
+
+    try {
+      const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+      const user = await models.User.create({ displayName, email, passwordHash });
+      await regenerateSession(req);
+      req.session.userId = user._id.toString();
+      await saveSession(req);
+      return res.status(201).json({ user: publicUser(user) });
+    } catch (error) {
+      if (error?.code === 11000) return res.status(409).json({ error: "An account already exists for that email." });
+      throw error;
+    }
+  }));
+
+  app.post("/api/auth/login", authLimiter, asyncRoute(async (req, res) => {
+    const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    const password = req.body?.password;
+    if (!email || typeof password !== "string" || password.length > 128) {
+      return res.status(401).json({ error: "Email or password is incorrect." });
+    }
+    const user = await models.User.findOne({ email }).select("+passwordHash");
+    if (!user || !(await argon2.verify(user.passwordHash, password))) {
+      return res.status(401).json({ error: "Email or password is incorrect." });
+    }
+    await regenerateSession(req);
+    req.session.userId = user._id.toString();
+    await saveSession(req);
+    return res.json({ user: publicUser(user) });
+  }));
+
+  app.get("/api/auth/me", requireAuth, asyncRoute(async (req, res) => {
+    const user = await models.User.findById(req.session.userId);
+    if (!user) {
+      return req.session.destroy((error) => {
+        if (error) return res.status(500).json({ error: "Unable to clear invalid session." });
+        return res.status(401).json({ error: "Please sign in." });
+      });
+    }
+    return res.json({ user: publicUser(user) });
+  }));
+
+  app.post("/api/auth/logout", asyncRoute(async (req, res) => {
+    if (!req.session) return res.sendStatus(204);
+    req.session.destroy((error) => {
+      if (error) return res.status(500).json({ error: "Unable to sign out." });
+      res.clearCookie("pinku.sid", {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+      });
+      return res.sendStatus(204);
+    });
+  }));
+
+  app.get("/api/tasks", requireAuth, asyncRoute(async (req, res) => {
+    const tasks = await models.Task.find({ userId: req.session.userId });
+    return res.json({ tasks });
+  }));
+
+  app.post("/api/tasks", requireAuth, asyncRoute(async (req, res) => {
+    const { title, priority, deadline, estimatedMinutes, steps } = req.body ?? {};
+    const task = await models.Task.create({
+      userId: req.session.userId,
+      title,
+      priority,
+      deadline: deadline || null,
+      estimatedMinutes,
+      steps,
+    });
+    return res.status(201).json({ task });
+  }));
+
+  app.patch("/api/tasks/:taskId", requireAuth, asyncRoute(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.taskId)) return res.status(400).json({ error: "Invalid task ID." });
+    const updates = {};
+    for (const key of ["title", "priority", "deadline", "estimatedMinutes"]) {
+      if (Object.hasOwn(req.body ?? {}, key)) updates[key] = key === "title" && typeof req.body[key] === "string"
+        ? req.body[key].trim()
+        : req.body[key];
+    }
+    if (!Object.keys(updates).length) return res.status(400).json({ error: "No editable task fields provided." });
+    const task = await models.Task.findOneAndUpdate(
+      { _id: req.params.taskId, userId: req.session.userId },
+      { $set: updates },
+      { new: true, runValidators: true },
+    );
+    if (!task) return res.status(404).json({ error: "Task not found." });
+    return res.json({ task });
+  }));
+
+  app.patch("/api/tasks/:taskId/steps/:stepId", requireAuth, asyncRoute(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.taskId) || !mongoose.isValidObjectId(req.params.stepId)) {
+      return res.status(400).json({ error: "Invalid task or step ID." });
+    }
+    const title = typeof req.body?.title === "string" ? req.body.title.trim() : "";
+    if (!title || title.length > 240) return res.status(400).json({ error: "Enter a step title of at most 240 characters." });
+    const task = await models.Task.findOneAndUpdate(
+      { _id: req.params.taskId, userId: req.session.userId, "steps._id": req.params.stepId },
+      { $set: { "steps.$.title": title } },
+      { new: true, runValidators: true },
+    );
+    if (!task) return res.status(404).json({ error: "Task or step not found." });
+    return res.json({ task });
+  }));
+
+  app.post("/api/tasks/:taskId/steps/:stepId/complete", requireAuth, asyncRoute(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.taskId) || !mongoose.isValidObjectId(req.params.stepId)) {
+      return res.status(400).json({ error: "Invalid task or step ID." });
+    }
+    const dbSession = await mongoose.startSession();
+    let result;
+    try {
+      await dbSession.withTransaction(async () => {
+        const task = await models.Task.findOneAndUpdate(
+          {
+            _id: req.params.taskId,
+            userId: req.session.userId,
+            "steps._id": req.params.stepId,
+            "steps.completed": false,
+          },
+          { $set: { "steps.$.completed": true, "steps.$.completedAt": new Date() } },
+          { new: true, session: dbSession },
+        );
+        if (!task) {
+          result = { status: 404, body: { error: "An incomplete task step was not found." } };
+          return;
+        }
+        const [reward] = await models.Reward.create([{
+          userId: req.session.userId,
+          taskId: task._id,
+          type: "coin",
+          amount: 1,
+          reason: req.body?.skipped === true ? "Skipped a tiny step" : "Completed a tiny step",
+        }], { session: dbSession });
+        await models.User.updateOne({ _id: req.session.userId }, { $inc: { coinBalance: 1 } }, { session: dbSession });
+        result = { status: 200, body: { task, reward } };
+      });
+    } finally {
+      await dbSession.endSession();
+    }
+    return res.status(result.status).json(result.body);
+  }));
+
+  app.post("/api/tasks/:taskId/complete", requireAuth, asyncRoute(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.taskId)) return res.status(400).json({ error: "Invalid task ID." });
+    const dbSession = await mongoose.startSession();
+    let result;
+    try {
+      await dbSession.withTransaction(async () => {
+        const originalTask = await models.Task.findOne(
+          { _id: req.params.taskId, userId: req.session.userId, completed: false },
+          { steps: 1 },
+          { session: dbSession },
+        );
+        if (!originalTask) {
+          result = { status: 404, body: { error: "An incomplete task was not found." } };
+          return;
+        }
+        const stepRewards = originalTask.steps
+          .filter((step) => !step.completed)
+          .map(() => ({
+            userId: req.session.userId,
+            taskId: originalTask._id,
+            type: "coin",
+            amount: 1,
+            reason: "Completed with the full task",
+          }));
+        const task = await models.Task.findOneAndUpdate(
+          { _id: req.params.taskId, userId: req.session.userId, completed: false },
+          {
+            $set: {
+              completed: true,
+              "steps.$[].completed": true,
+              "steps.$[].completedAt": new Date(),
+            },
+          },
+          { new: true, session: dbSession },
+        );
+        if (!task) {
+          result = { status: 404, body: { error: "An incomplete task was not found." } };
+          return;
+        }
+        const rewards = await models.Reward.create([...stepRewards, {
+          userId: req.session.userId,
+          taskId: task._id,
+          type: "diamond",
+          amount: 1,
+          reason: "Finished a task",
+        }], { session: dbSession });
+        await models.User.updateOne(
+          { _id: req.session.userId },
+          { $inc: { coinBalance: stepRewards.length, diamondBalance: 1 } },
+          { session: dbSession },
+        );
+        result = { status: 200, body: { task, rewards } };
+      });
+    } finally {
+      await dbSession.endSession();
+    }
+    return res.status(result.status).json(result.body);
+  }));
+
+  app.get("/api/focus-sessions", requireAuth, asyncRoute(async (req, res) => {
+    const focusSessions = await models.FocusSession.find({ userId: req.session.userId });
+    return res.json({ focusSessions });
+  }));
+
+  app.post("/api/focus-sessions", requireAuth, asyncRoute(async (req, res) => {
+    const { taskId, estimatedMinutes } = req.body ?? {};
+    if (!mongoose.isValidObjectId(taskId)) return res.status(400).json({ error: "Invalid task ID." });
+    const task = await models.Task.findOne({ _id: taskId, userId: req.session.userId });
+    if (!task) return res.status(404).json({ error: "Task not found." });
+    const focusSession = await models.FocusSession.create({
+      userId: req.session.userId,
+      taskId,
+      estimatedMinutes,
+    });
+    return res.status(201).json({ focusSession });
+  }));
+
+  app.patch("/api/focus-sessions/:sessionId", requireAuth, asyncRoute(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.sessionId)) return res.status(400).json({ error: "Invalid session ID." });
+    const status = req.body?.status;
+    if (!["completed", "abandoned"].includes(status)) return res.status(400).json({ error: "Invalid session status." });
+    const focusSession = await models.FocusSession.findOneAndUpdate(
+      { _id: req.params.sessionId, userId: req.session.userId, status: "active" },
+      { $set: { status, endedAt: new Date() } },
+      { new: true, runValidators: true },
+    );
+    if (!focusSession) return res.status(404).json({ error: "Active session not found." });
+    return res.json({ focusSession });
+  }));
+
+  app.get("/api/notifications", requireAuth, asyncRoute(async (req, res) => {
+    const notifications = await models.Notification.find({ userId: req.session.userId });
+    return res.json({ notifications });
+  }));
+
+  app.post("/api/notifications", requireAuth, asyncRoute(async (req, res) => {
+    const { taskId, type, message, scheduledAt } = req.body ?? {};
+    if (taskId && !mongoose.isValidObjectId(taskId)) return res.status(400).json({ error: "Invalid task ID." });
+    if (taskId && !(await models.Task.exists({ _id: taskId, userId: req.session.userId }))) {
+      return res.status(404).json({ error: "Task not found." });
+    }
+    const notification = await models.Notification.create({
+      userId: req.session.userId,
+      taskId: taskId || null,
+      type,
+      message,
+      scheduledAt: scheduledAt || null,
+    });
+    return res.status(201).json({ notification });
+  }));
+
+  app.patch("/api/notifications/:notificationId/read", requireAuth, asyncRoute(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.notificationId)) return res.status(400).json({ error: "Invalid notification ID." });
+    const notification = await models.Notification.findOneAndUpdate(
+      { _id: req.params.notificationId, userId: req.session.userId },
+      { $set: { readAt: new Date() } },
+      { new: true, runValidators: true },
+    );
+    if (!notification) return res.status(404).json({ error: "Notification not found." });
+    return res.json({ notification });
+  }));
+
+  app.get("/api/rewards", requireAuth, asyncRoute(async (req, res) => {
+    const rewards = await models.Reward.find({ userId: req.session.userId });
+    return res.json({ rewards });
+  }));
+
+  app.use((error, _req, res, _next) => {
+    if (error?.name === "ValidationError" || error?.name === "CastError") {
+      return res.status(400).json({ error: "The submitted data is invalid." });
+    }
+    if (error?.code === 11000) return res.status(409).json({ error: "A record with that value already exists." });
+    console.error("Pinku API request failed:", error?.message ?? "Unknown error");
+    return res.status(500).json({ error: "Something went wrong. Please try again." });
+  });
+
+  return app;
+}
+
+export { MongoStore };

@@ -24,15 +24,15 @@ describe("Pinku navigation and work flow", () => {
     fireEvent.change(screen.getByPlaceholderText(/any task you want/i), { target: { value: "Water the plant" } });
     fireEvent.change(screen.getByLabelText("Time needed in minutes"), { target: { value: "8" } });
     fireEvent.click(screen.getByRole("button", { name: /save task/i }));
-    expect(screen.getByRole("button", { name: /water the plant/i })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Work with Pinku" }));
+    expect(screen.getByRole("button", { name: "Water the plant", exact: true })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Work with Pinku", exact: true }));
     expect(screen.getByText("Open the thing you need")).toBeInTheDocument();
   });
 
   it("marks the current tiny step done from the focus screen", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: /done, next/i }));
-    expect(screen.getByRole("heading", { name: "Read the brief once" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Write one messy sentence" })).toBeInTheDocument();
     expect(screen.getByText(/earned a coin/i)).toBeInTheDocument();
   });
 

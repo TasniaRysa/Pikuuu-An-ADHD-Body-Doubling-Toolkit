@@ -1,0 +1,190 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import mongoose from "mongoose";
+import { createApp } from "./app.js";
+
+function fakeModels() {
+  const users = [];
+  const tasks = [];
+
+  return {
+    users,
+    tasks,
+    User: {
+      async create(fields) {
+        if (users.some((user) => user.email === fields.email)) {
+          const error = new Error("Duplicate email");
+          error.code = 11000;
+          throw error;
+        }
+        const user = {
+          _id: new mongoose.Types.ObjectId(),
+          coinBalance: 0,
+          diamondBalance: 0,
+          ...fields,
+        };
+        users.push(user);
+        return user;
+      },
+      findOne({ email }) {
+        return { select: async () => users.find((user) => user.email === email) ?? null };
+      },
+      async findById(id) {
+        return users.find((user) => user._id.toString() === id) ?? null;
+      },
+    },
+    Task: {
+      async find({ userId }) {
+        return tasks.filter((task) => task.userId.toString() === userId.toString());
+      },
+      async create(fields) {
+        const task = { _id: new mongoose.Types.ObjectId(), ...fields };
+        tasks.push(task);
+        return task;
+      },
+      async findOneAndUpdate({ _id, userId }) {
+        return tasks.find((task) => task._id.toString() === _id && task.userId.toString() === userId.toString()) ?? null;
+      },
+    },
+    FocusSession: {},
+    Notification: {},
+    Reward: {},
+  };
+}
+
+describe("Pinku authentication and user data", () => {
+  let server;
+  let baseUrl;
+  let models;
+  let databaseState;
+
+  beforeEach(async () => {
+    models = fakeModels();
+    databaseState = 1;
+    const app = createApp({
+      sessionSecret: "test-secret-with-at-least-thirty-two-characters",
+      appOrigin: "http://localhost:5173",
+      getDatabaseState: () => databaseState,
+      models,
+    });
+    server = app.listen(0);
+    await new Promise((resolve) => server.once("listening", resolve));
+    baseUrl = `http://127.0.0.1:${server.address().port}`;
+  });
+
+  afterEach(async () => {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  });
+
+  async function request(path, { method = "GET", body, cookie, origin = "http://localhost:5173" } = {}) {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers: {
+        ...(body ? { "content-type": "application/json" } : {}),
+        ...(cookie ? { cookie } : {}),
+        ...(origin ? { origin } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const payload = response.status === 204 ? null : await response.json();
+    return { response, payload, cookie: response.headers.get("set-cookie")?.split(";")[0] };
+  }
+
+  async function signup(email, displayName = "Pinku user") {
+    return request("/api/auth/signup", {
+      method: "POST",
+      body: { email, displayName, password: "safe-passphrase-123" },
+    });
+  }
+
+  it("validates signup, hashes passwords, and maintains a signed-in session", async () => {
+    const invalid = await request("/api/auth/signup", {
+      method: "POST",
+      body: { email: "not-an-email", displayName: "Pinku", password: "short" },
+    });
+    expect(invalid.response.status).toBe(400);
+
+    const created = await signup("  person@example.com ");
+    expect(created.response.status).toBe(201);
+    expect(created.payload.user.email).toBe("person@example.com");
+    expect(created.payload.user).not.toHaveProperty("passwordHash");
+    expect(models.users[0].passwordHash).not.toBe("safe-passphrase-123");
+    expect(models.users[0].passwordHash).toMatch(/^\$argon2id\$/);
+    const duplicate = await signup("PERSON@example.com");
+    expect(duplicate.response.status).toBe(409);
+
+    const me = await request("/api/auth/me", { cookie: created.cookie });
+    expect(me.response.status).toBe(200);
+    expect(me.payload.user.displayName).toBe("Pinku user");
+
+    await request("/api/auth/logout", { method: "POST", cookie: created.cookie });
+    const signedOut = await request("/api/auth/me", { cookie: created.cookie });
+    expect(signedOut.response.status).toBe(401);
+
+    const loggedIn = await request("/api/auth/login", {
+      method: "POST",
+      body: { email: "PERSON@example.com", password: "safe-passphrase-123" },
+    });
+    expect(loggedIn.response.status).toBe(200);
+    expect(loggedIn.payload.user.displayName).toBe("Pinku user");
+    expect(loggedIn.payload.user).not.toHaveProperty("passwordHash");
+  });
+
+  it("uses a generic error for incorrect credentials and rejects untrusted origins", async () => {
+    const created = await signup("reader@example.com");
+    const wrongPassword = await request("/api/auth/login", {
+      method: "POST",
+      body: { email: "reader@example.com", password: "incorrect-password" },
+    });
+    expect(wrongPassword.response.status).toBe(401);
+    expect(wrongPassword.payload.error).toBe("Email or password is incorrect.");
+
+    const blocked = await request("/api/auth/signup", {
+      method: "POST",
+      origin: "https://untrusted.example",
+      body: { email: "other@example.com", displayName: "Other", password: "safe-passphrase-123" },
+    });
+    expect(blocked.response.status).toBe(403);
+    expect(created.response.status).toBe(201);
+  });
+
+  it("scopes tasks to the session user instead of a client-supplied user ID", async () => {
+    const firstUser = await signup("first@example.com", "First");
+    const secondUser = await signup("second@example.com", "Second");
+    const createdTask = await request("/api/tasks", {
+      method: "POST",
+      cookie: firstUser.cookie,
+      body: {
+        title: "First user's task",
+        priority: "High",
+        estimatedMinutes: 20,
+        steps: [],
+        userId: models.users[1]._id,
+      },
+    });
+    expect(createdTask.response.status).toBe(201);
+    expect(createdTask.payload.task.userId.toString()).toBe(models.users[0]._id.toString());
+
+    const firstList = await request("/api/tasks", { cookie: firstUser.cookie });
+    const secondList = await request("/api/tasks", { cookie: secondUser.cookie });
+    expect(firstList.payload.tasks).toHaveLength(1);
+    expect(secondList.payload.tasks).toHaveLength(0);
+
+    const otherUserUpdate = await request(`/api/tasks/${createdTask.payload.task._id}`, {
+      method: "PATCH",
+      cookie: secondUser.cookie,
+      body: { title: "stolen" },
+    });
+    expect(otherUserUpdate.response.status).toBe(404);
+  });
+
+  it("reports readiness only when MongoDB is connected", async () => {
+    const ready = await request("/api/health");
+    expect(ready.response.status).toBe(200);
+    expect(ready.payload.database).toBe("connected");
+    databaseState = 0;
+    const disconnected = await request("/api/health");
+    expect(disconnected.response.status).toBe(503);
+    expect(disconnected.payload.database).toBe("disconnected");
+  });
+});

@@ -5,6 +5,39 @@ import {
 } from "lucide-react";
 import mascot from "../assets/character_polished.png";
 
+async function apiRequest(path, { method = "GET", body } = {}) {
+  const response = await fetch(`/api${path}`, {
+    method,
+    credentials: "include",
+    ...(body ? {
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    } : {}),
+  });
+  if (response.status === 204) return null;
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error ?? "Unable to complete your request.");
+  return result;
+}
+
+function fromApiTask(task) {
+  const deadlineDate = task.deadline ? new Date(task.deadline) : null;
+  return {
+    id: task._id,
+    title: task.title,
+    duration: task.estimatedMinutes,
+    deadline: deadlineDate
+      ? deadlineDate.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+      : "No deadline",
+    deadlineOrder: deadlineDate?.getTime() ?? Number.MAX_SAFE_INTEGER,
+    priority: task.priority,
+    stepIds: task.steps.map((step) => step._id),
+    steps: task.steps.map((step) => step.title),
+    done: task.steps.flatMap((step, index) => step.completed ? [index] : []),
+    completed: task.completed,
+  };
+}
+
 const starterTasks = [
   {
     id: 1,
@@ -43,9 +76,9 @@ const starterTasks = [
 
 const timeLabel = (seconds) => `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 
-function App() {
+function App({ user, onLogout }) {
   const [view, setView] = useState("work");
-  const [tasks, setTasks] = useState(starterTasks);
+  const [tasks, setTasks] = useState(() => user?.id ? [] : starterTasks);
   const [activeId, setActiveId] = useState(1);
   const [remaining, setRemaining] = useState(25 * 60);
   const [running, setRunning] = useState(false);
@@ -57,17 +90,51 @@ function App() {
   const [editing, setEditing] = useState(null);
   const [editValue, setEditValue] = useState("");
   const [message, setMessage] = useState("");
+  const [activeSessionId, setActiveSessionId] = useState(null);
+  const [dataLoading, setDataLoading] = useState(Boolean(user?.id));
+  const [dataError, setDataError] = useState("");
+  const [rewardLedger, setRewardLedger] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    let current = true;
+    setDataLoading(true);
+    Promise.all([
+      apiRequest("/tasks"),
+      apiRequest("/rewards"),
+      apiRequest("/notifications"),
+    ]).then(([taskData, rewardData, notificationData]) => {
+      if (!current) return;
+      const nextTasks = taskData.tasks.map(fromApiTask);
+      setTasks(nextTasks);
+      const nextActive = nextTasks.find((task) => !task.completed);
+      setActiveId(nextActive?.id);
+      if (nextActive) setRemaining(nextActive.duration * 60);
+      setRewardLedger(rewardData.rewards);
+      setNotifications(notificationData.notifications);
+      setDataError("");
+    }).catch((error) => {
+      if (current) setDataError(error.message);
+    }).finally(() => {
+      if (current) setDataLoading(false);
+    });
+    return () => { current = false; };
+  }, [user?.id]);
 
   const ordered = useMemo(
-    () => [...tasks].sort((a, b) => Number(a.completed) - Number(b.completed) || a.deadlineOrder - b.deadlineOrder || a.id - b.id),
+    () => [...tasks].sort((a, b) => Number(a.completed) - Number(b.completed) || a.deadlineOrder - b.deadlineOrder || String(a.id).localeCompare(String(b.id))),
     [tasks],
   );
   const activeTask = tasks.find((task) => task.id === activeId && !task.completed)
-    ?? ordered.find((task) => !task.completed)
-    ?? tasks[0];
+    ?? ordered.find((task) => !task.completed);
   const stepIndex = activeTask?.steps.findIndex((_, i) => !activeTask.done.includes(i)) ?? -1;
-  const coins = tasks.reduce((sum, task) => sum + task.done.length, 0);
-  const stars = tasks.filter((task) => task.completed).length;
+  const coins = user
+    ? rewardLedger.filter((reward) => reward.type === "coin").reduce((sum, reward) => sum + reward.amount, 0)
+    : tasks.reduce((sum, task) => sum + task.done.length, 0);
+  const stars = user
+    ? rewardLedger.filter((reward) => reward.type === "diamond").reduce((sum, reward) => sum + reward.amount, 0)
+    : tasks.filter((task) => task.completed).length;
 
   useEffect(() => {
     if (!running || remaining <= 0) return undefined;
@@ -76,26 +143,77 @@ function App() {
   }, [running, remaining]);
 
   useEffect(() => {
-    if (remaining === 0 && !expired) {
+    if (running && remaining === 0 && !expired) {
       setRunning(false);
       setExpired(true);
+      if (user?.id) {
+        if (activeSessionId) {
+          const expiredSessionId = activeSessionId;
+          setActiveSessionId(null);
+          apiRequest(`/focus-sessions/${expiredSessionId}`, { method: "PATCH", body: { status: "completed" } })
+            .catch((error) => setDataError(error.message));
+        }
+        apiRequest("/notifications", {
+          method: "POST",
+          body: { type: "timer", message: "Your gentle timer ended. Take a breath and check in." },
+        }).then(({ notification }) => setNotifications((items) => [...items, notification]))
+          .catch((error) => setDataError(error.message));
+      }
     }
-  }, [remaining, expired]);
+  }, [running, remaining, expired, activeSessionId, user?.id]);
 
-  function chooseTask(task) {
+  async function closeActiveSession(status) {
+    if (!user?.id || !activeSessionId) return;
+    try {
+      await apiRequest(`/focus-sessions/${activeSessionId}`, { method: "PATCH", body: { status } });
+      setActiveSessionId(null);
+    } catch (error) {
+      setDataError(error.message);
+    }
+  }
+
+  async function chooseTask(task) {
     if (task.completed) return;
+    await closeActiveSession("abandoned");
     setActiveId(task.id);
     setRemaining(task.duration * 60);
     setRunning(false);
   }
 
-  function finishStep(task, index) {
+  async function finishStep(task, index, skipped = false) {
     if (task.done.includes(index)) return;
+    if (user?.id && task.stepIds?.[index]) {
+      try {
+        const result = await apiRequest(`/tasks/${task.id}/steps/${task.stepIds[index]}/complete`, {
+          method: "POST",
+          body: skipped ? { skipped: true } : {},
+        });
+        setTasks((list) => list.map((item) => item.id === task.id ? fromApiTask(result.task) : item));
+        setRewardLedger((list) => [...list, result.reward]);
+        setMessage(skipped ? "Step skipped. No guilt, just the next little thing." : "Tiny step done — you earned a coin!");
+      } catch (error) {
+        setDataError(error.message);
+      }
+      return;
+    }
     setTasks((list) => list.map((item) => item.id === task.id ? { ...item, done: [...item.done, index] } : item));
     setMessage("Tiny step done — you earned a coin!");
   }
 
-  function finishTask(task) {
+  async function finishTask(task) {
+    if (user?.id) {
+      try {
+        const result = await apiRequest(`/tasks/${task.id}/complete`, { method: "POST", body: {} });
+        setTasks((list) => list.map((item) => item.id === task.id ? fromApiTask(result.task) : item));
+        setRewardLedger((list) => [...list, ...result.rewards]);
+        await closeActiveSession("completed");
+        setRunning(false);
+        setMessage("Full task finished — a diamond star for you!");
+      } catch (error) {
+        setDataError(error.message);
+      }
+      return;
+    }
     setTasks((list) => list.map((item) => item.id === task.id
       ? { ...item, completed: true, done: item.steps.map((_, i) => i) }
       : item));
@@ -103,24 +221,47 @@ function App() {
     setMessage("Full task finished — a diamond star for you!");
   }
 
-  function addTask(event) {
+  async function addTask(event) {
     event.preventDefault();
     const title = draftTitle.trim();
     if (!title) return;
     const duration = Math.max(1, Number(draftMinutes) || 20);
     const date = draftDeadline ? new Date(draftDeadline) : null;
-    const id = Math.max(...tasks.map((task) => task.id), 0) + 1;
-    const task = {
-      id, title, duration,
-      deadline: date ? date.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "No deadline",
-      deadlineOrder: date?.getTime() ?? Number.MAX_SAFE_INTEGER,
-      priority: "Normal",
-      steps: ["Open the thing you need", "Do the tiniest first bit", "Take a breath and check in"],
-      done: [],
-      completed: false,
-    };
+    let task;
+    if (user?.id) {
+      try {
+        const { task: savedTask } = await apiRequest("/tasks", {
+          method: "POST",
+          body: {
+            title,
+            duration,
+            estimatedMinutes: duration,
+            deadline: date?.toISOString() ?? null,
+            priority: "Normal",
+            steps: ["Open the thing you need", "Do the tiniest first bit", "Take a breath and check in"]
+              .map((step) => ({ title: step, completed: false })),
+          },
+        });
+        task = fromApiTask(savedTask);
+        setDataError("");
+      } catch (error) {
+        setDataError(error.message);
+        return;
+      }
+    } else {
+      const id = Math.max(...tasks.map((task) => task.id), 0) + 1;
+      task = {
+        id, title, duration,
+        deadline: date ? date.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "No deadline",
+        deadlineOrder: date?.getTime() ?? Number.MAX_SAFE_INTEGER,
+        priority: "Normal",
+        steps: ["Open the thing you need", "Do the tiniest first bit", "Take a breath and check in"],
+        done: [],
+        completed: false,
+      };
+    }
     setTasks((list) => [...list, task]);
-    setActiveId(id);
+    setActiveId(task.id);
     setRemaining(duration * 60);
     setDraftTitle("");
     setDraftMinutes("20");
@@ -129,23 +270,86 @@ function App() {
     setMessage("Saved for later. You did the remembering part!");
   }
 
-  function updatePriority(taskId, priority) {
+  async function updatePriority(taskId, priority) {
+    if (user?.id) {
+      try {
+        await apiRequest(`/tasks/${taskId}`, { method: "PATCH", body: { priority } });
+        setDataError("");
+      } catch (error) {
+        setDataError(error.message);
+        return;
+      }
+    }
     setTasks((list) => list.map((task) => task.id === taskId ? { ...task, priority } : task));
   }
 
-  function saveEdit(taskId, index) {
+  async function saveEdit(taskId, index) {
     const value = editValue.trim();
-    if (value) setTasks((list) => list.map((task) => task.id === taskId
-      ? { ...task, steps: task.steps.map((step, i) => i === index ? value : step) }
-      : task));
+    if (value) {
+      if (user?.id) {
+        const task = tasks.find((item) => item.id === taskId);
+        if (!task?.stepIds?.[index]) {
+          setDataError("Could not find that task step.");
+          setEditing(null);
+          return;
+        }
+        try {
+          const { task: updatedTask } = await apiRequest(`/tasks/${taskId}/steps/${task.stepIds[index]}`, {
+            method: "PATCH",
+            body: { title: value },
+          });
+          setTasks((list) => list.map((item) => item.id === taskId ? fromApiTask(updatedTask) : item));
+          setDataError("");
+        } catch (error) {
+          setDataError(error.message);
+        }
+      } else {
+        setTasks((list) => list.map((task) => task.id === taskId
+          ? { ...task, steps: task.steps.map((step, i) => i === index ? value : step) }
+          : task));
+      }
+    }
     setEditing(null);
   }
 
   function skipStep(task, index) {
+    if (user?.id) {
+      void finishStep(task, index, true);
+      return;
+    }
     setTasks((list) => list.map((item) => item.id === task.id
       ? { ...item, done: [...new Set([...item.done, index])] }
       : item));
     setMessage("Step skipped. No guilt, just the next little thing.");
+  }
+
+  async function startTimer(extensionMinutes = 0) {
+    if (user?.id && activeTask) {
+      try {
+        const { focusSession } = await apiRequest("/focus-sessions", {
+          method: "POST",
+          body: {
+            taskId: activeTask.id,
+            estimatedMinutes: Math.max(1, Math.ceil((remaining + extensionMinutes * 60) / 60)),
+          },
+        });
+        setActiveSessionId(focusSession._id);
+        setDataError("");
+      } catch (error) {
+        setDataError(error.message);
+        return;
+      }
+    }
+    if (extensionMinutes) {
+      setRemaining((value) => value + extensionMinutes * 60);
+      setExpired(false);
+    }
+    setRunning(true);
+  }
+
+  function pauseTimer() {
+    if (user?.id) void closeActiveSession("completed");
+    setRunning(false);
   }
 
   return (
@@ -163,10 +367,25 @@ function App() {
       <div className="app-content">
         <header className="topbar">
           <div className="wordmark"><span>Pinku</span><i>.</i><small>your gentle body-doubling space</small></div>
-          <div className="header-timer"><span className={`timer-indicator ${running ? "active" : ""}`} /><span>FOCUS TIMER</span><strong>{timeLabel(remaining)}</strong></div>
+          <div className="topbar-actions">
+            {user && <span className="user-greeting">Hi, {user.displayName}</span>}
+            {user && <span className="notification-badge">{notifications.filter((notification) => !notification.readAt).length} reminders</span>}
+            <div className="header-timer"><span className={`timer-indicator ${running ? "active" : ""}`} /><span>FOCUS TIMER</span><strong>{timeLabel(remaining)}</strong></div>
+            {onLogout && <button className="logout-button" onClick={onLogout}>Sign out</button>}
+          </div>
         </header>
 
-        {view === "work" && activeTask && (
+        {dataError && <p className="api-error" role="alert">{dataError}</p>}
+        {dataLoading && <p className="loading-message" role="status">Loading your Pinku space…</p>}
+        {!dataLoading && view === "work" && !activeTask && (
+          <section className="content-view empty-work" aria-label="Work with Pinku">
+            <img src={mascot} alt="Pinku, your body-doubling buddy" />
+            <h1>Ready when you are.</h1>
+            <p>Add a tiny task and Pinku will help you get started.</p>
+            <button className="primary-button" onClick={() => { setView("tasks"); setAdding(true); }}><Plus size={17} /> Add your first task</button>
+          </section>
+        )}
+        {!dataLoading && view === "work" && activeTask && (
           <section className="work-screen" aria-label="Work with Pinku">
             <header className="screen-heading">
               <span className="overline"><Sparkles size={14} /> YOUR BODY-DOUBLING BUDDY</span>
@@ -185,7 +404,7 @@ function App() {
                 <span className="overline">YOUR CURRENT TINY STEP</span>
                 <h2>{stepIndex < 0 ? "You finished every tiny step!" : activeTask.steps[stepIndex]}</h2>
                 <p>{stepIndex < 0 ? "You can mark the task done, or take a little break." : "That’s enough to begin. One small thing at a time."}</p>
-                <div className="step-progress"><span><i style={{ width: `${Math.max(0, activeTask.done.length / activeTask.steps.length * 100)}%` }} /></span><small>{activeTask.done.length} of {activeTask.steps.length} tiny steps</small></div>
+                <div className="step-progress"><span><i style={{ width: `${activeTask.steps.length ? activeTask.done.length / activeTask.steps.length * 100 : 100}%` }} /></span><small>{activeTask.done.length} of {activeTask.steps.length} tiny steps</small></div>
               </div>
               <div className="step-action">
                 {stepIndex < 0
@@ -195,7 +414,7 @@ function App() {
               </div>
             </section>
             <div className="work-controls">
-              <button className="primary-button timer-button" onClick={() => setRunning((value) => !value)}>
+              <button className="primary-button timer-button" onClick={() => running ? pauseTimer() : startTimer()}>
                 {running ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
                 {running ? "Pause timer" : "Start my gentle timer"}
               </button>
@@ -208,7 +427,7 @@ function App() {
                   <span className="dialog-heart">♡</span>
                   <h2 id="extension-title">Don’t worry, it happens.</h2>
                   <p>Add 10 more minutes to this task?</p>
-                  <button className="primary-button" onClick={() => { setRemaining((value) => value + 600); setExpired(false); setRunning(true); }}>Yes, give me 10 more</button>
+                  <button className="primary-button" onClick={() => startTimer(10)}>Yes, give me 10 more</button>
                 </section>
               </div>
             )}
@@ -229,6 +448,7 @@ function App() {
               <p><Heart size={13} /> Your timer is a gentle artificial deadline. No real deadline needed.</p>
             </form>}
             <div className="task-list">
+              {ordered.length === 0 && <p className="empty-tasks">Nothing on your list yet. Add one small thing whenever you’re ready.</p>}
               {ordered.map((task) => <article className={`task-row ${task.completed ? "task-finished" : ""}`} key={task.id}>
                 <button className={`task-check ${task.completed ? "checked" : ""}`} aria-label={task.completed ? `${task.title} completed` : `Mark ${task.title} done`} disabled={task.completed} onClick={() => finishTask(task)}>{task.completed && <Check size={15} />}</button>
                 <div className="task-details">
@@ -259,7 +479,7 @@ function App() {
           </section>
         )}
 
-        {view === "stats" && (
+        {!dataLoading && view === "stats" && (
           <section className="content-view stats-view" aria-label="Stats">
             <div className="view-heading"><div><span className="overline">YOUR LITTLE WINS</span><h1>Look at you go!</h1><p>Every step counts, even the tiny ones.</p></div><Sparkles className="stats-sparkle" size={28} /></div>
             <div className="stats-grid">

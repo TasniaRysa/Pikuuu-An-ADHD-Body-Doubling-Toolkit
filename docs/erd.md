@@ -6,6 +6,7 @@ are MongoDB document IDs or references to another collection.
 ```mermaid
 erDiagram
     USERS ||--o{ TASKS : creates
+    USERS ||--o{ LOGIN_SESSIONS : signs_in_with
     USERS ||--o{ FOCUS_SESSIONS : starts
     TASKS ||--o{ FOCUS_SESSIONS : tracks
     USERS ||--o{ NOTIFICATIONS : receives
@@ -22,6 +23,11 @@ erDiagram
         int diamondBalance
         date createdAt
         date updatedAt
+    }
+    LOGIN_SESSIONS {
+        string _id PK
+        string sessionData
+        date expires
     }
     TASKS {
         ObjectId _id PK
@@ -68,7 +74,8 @@ erDiagram
 The backend stores `passwordHash`, never the user's plaintext password. Emails
 are trimmed and lowercased before the unique index is applied. Login sessions
 are stored separately in the `sessions` collection by the server-side session
-store; they expire automatically and are not application data.
+store; the session payload contains the user's ID and expires automatically.
+That collection is managed by the session store, not `setup-mongodb.js`.
 
 `tasks.steps` is an array of `{ title, completed, completedAt }` subdocuments.
 The user's balances are convenient totals; `rewards` is the auditable ledger
