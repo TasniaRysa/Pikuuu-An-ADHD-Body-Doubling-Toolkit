@@ -1,0 +1,91 @@
+# Pinku database ERD
+
+Pinku uses MongoDB collections rather than SQL tables. IDs shown as `ObjectId`
+are MongoDB document IDs or references to another collection.
+
+```mermaid
+erDiagram
+    USERS ||--o{ TASKS : creates
+    USERS ||--o{ FOCUS_SESSIONS : starts
+    TASKS ||--o{ FOCUS_SESSIONS : tracks
+    USERS ||--o{ NOTIFICATIONS : receives
+    TASKS o|--o{ NOTIFICATIONS : relates_to
+    USERS ||--o{ REWARDS : earns
+    TASKS o|--o{ REWARDS : earned_for
+
+    USERS {
+        ObjectId _id PK
+        string email UK
+        string displayName
+        int coinBalance
+        int diamondBalance
+        date createdAt
+        date updatedAt
+    }
+    TASKS {
+        ObjectId _id PK
+        ObjectId userId FK
+        string title
+        string priority
+        date deadline
+        int estimatedMinutes
+        array steps
+        boolean completed
+        date createdAt
+        date updatedAt
+    }
+    FOCUS_SESSIONS {
+        ObjectId _id PK
+        ObjectId userId FK
+        ObjectId taskId FK
+        date startedAt
+        date endedAt
+        int estimatedMinutes
+        string status
+    }
+    NOTIFICATIONS {
+        ObjectId _id PK
+        ObjectId userId FK
+        ObjectId taskId FK
+        string type
+        string message
+        date scheduledAt
+        date readAt
+        date createdAt
+    }
+    REWARDS {
+        ObjectId _id PK
+        ObjectId userId FK
+        ObjectId taskId FK
+        string type
+        int amount
+        string reason
+        date earnedAt
+    }
+```
+
+`tasks.steps` is an array of `{ title, completed, completedAt }` subdocuments.
+The user's balances are convenient totals; `rewards` is the auditable ledger
+of coin and diamond awards. A focus session records when a timer started, the
+estimated timer duration, and its optional end time. Deadlines and notification
+schedule/read times are optional.
+
+Run `mongosh "$env:MONGODB_URI" --file backend/setup-mongodb.js` in PowerShell
+after setting `MONGODB_URI` to the connection string for your Atlas cluster.
+The script pings the connected database, creates the collections with
+validators and indexes, and reports which database it configured.
+
+To check Atlas connectivity without changing data, run:
+
+```powershell
+mongosh "$env:MONGODB_URI" --eval "db.runCommand({ ping: 1 })"
+```
+
+A successful response contains `ok: 1`. If it fails, confirm the Atlas
+database user's username/password, that your current IP is allowed under
+**Network Access**, and that `MONGODB_URI` points to the intended cluster and
+database. Do not commit the URI or share it; it contains credentials.
+
+MongoDB creates collections on first write by default; the setup script
+explicitly creates them so their validators and indexes are ready before app
+data is added.

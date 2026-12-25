@@ -112,6 +112,18 @@ Planned work: add an Express API and MongoDB models, persist tasks and active
 sessions, validate inputs and return consistent errors, then add backend/API
 tests and verify the end-to-end workflows.
 
+## MongoDB Atlas ERD and connection check
+
+The database ERD and MongoDB collection setup script are in
+[`docs/erd.md`](docs/erd.md) and [`backend/setup-mongodb.js`](backend/setup-mongodb.js).
+In PowerShell, set `MONGODB_URI` to your Atlas connection string, then run
+`mongosh "$env:MONGODB_URI" --file backend/setup-mongodb.js` to ping the
+database and create the validated collections and indexes. A success message
+confirms Atlas accepted the connection; `ok: 1` from the ping is the direct
+connectivity check. Atlas must have a database user configured and your current
+IP allowed under Network Access. This sets up the database only; the React
+prototype does not yet read or write these collections.
+
 ## Development with Code0
 
 Code0 was used as a development assistant through the VS Code extension. The
