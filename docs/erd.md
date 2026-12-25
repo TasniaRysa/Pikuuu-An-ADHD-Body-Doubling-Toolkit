@@ -17,6 +17,7 @@ erDiagram
         ObjectId _id PK
         string email UK
         string displayName
+        string passwordHash
         int coinBalance
         int diamondBalance
         date createdAt
@@ -63,6 +64,11 @@ erDiagram
         date earnedAt
     }
 ```
+
+The backend stores `passwordHash`, never the user's plaintext password. Emails
+are trimmed and lowercased before the unique index is applied. Login sessions
+are stored separately in the `sessions` collection by the server-side session
+store; they expire automatically and are not application data.
 
 `tasks.steps` is an array of `{ title, completed, completedAt }` subdocuments.
 The user's balances are convenient totals; `rewards` is the auditable ledger

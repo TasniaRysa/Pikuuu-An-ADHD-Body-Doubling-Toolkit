@@ -1,12 +1,13 @@
 const collections = {
   users: {
     bsonType: "object",
-    required: ["email", "displayName"],
+    required: ["email", "displayName", "passwordHash"],
     properties: {
       email: { bsonType: "string", minLength: 3 },
       displayName: { bsonType: "string", minLength: 1 },
-      coinBalance: { bsonType: "int", minimum: 0 },
-      diamondBalance: { bsonType: "int", minimum: 0 },
+      passwordHash: { bsonType: "string", minLength: 1 },
+      coinBalance: { bsonType: ["int", "double"], minimum: 0 },
+      diamondBalance: { bsonType: ["int", "double"], minimum: 0 },
       createdAt: { bsonType: "date" },
       updatedAt: { bsonType: "date" },
     },
@@ -19,13 +20,14 @@ const collections = {
       title: { bsonType: "string", minLength: 1 },
       priority: { enum: ["High", "Normal", "Low"] },
       deadline: { bsonType: ["date", "null"] },
-      estimatedMinutes: { bsonType: "int", minimum: 1 },
+      estimatedMinutes: { bsonType: ["int", "double"], minimum: 1 },
       steps: {
         bsonType: "array",
         items: {
           bsonType: "object",
           required: ["title", "completed"],
           properties: {
+            _id: { bsonType: "objectId" },
             title: { bsonType: "string", minLength: 1 },
             completed: { bsonType: "bool" },
             completedAt: { bsonType: ["date", "null"] },
@@ -43,9 +45,11 @@ const collections = {
     properties: {
       userId: { bsonType: "objectId" },
       taskId: { bsonType: "objectId" },
+      createdAt: { bsonType: "date" },
+      updatedAt: { bsonType: "date" },
       startedAt: { bsonType: "date" },
       endedAt: { bsonType: ["date", "null"] },
-      estimatedMinutes: { bsonType: "int", minimum: 1 },
+      estimatedMinutes: { bsonType: ["int", "double"], minimum: 1 },
       status: { enum: ["active", "completed", "abandoned"] },
     },
   },
@@ -60,6 +64,7 @@ const collections = {
       scheduledAt: { bsonType: ["date", "null"] },
       readAt: { bsonType: ["date", "null"] },
       createdAt: { bsonType: "date" },
+      updatedAt: { bsonType: "date" },
     },
   },
   rewards: {
@@ -69,9 +74,11 @@ const collections = {
       userId: { bsonType: "objectId" },
       taskId: { bsonType: ["objectId", "null"] },
       type: { enum: ["coin", "diamond"] },
-      amount: { bsonType: "int", minimum: 1 },
+      amount: { bsonType: ["int", "double"], minimum: 1 },
       reason: { bsonType: "string", minLength: 1 },
       earnedAt: { bsonType: "date" },
+      createdAt: { bsonType: "date" },
+      updatedAt: { bsonType: "date" },
     },
   },
 };

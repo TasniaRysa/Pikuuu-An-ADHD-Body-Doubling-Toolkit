@@ -1,0 +1,27 @@
+import mongoose from "mongoose";
+
+const stepSchema = new mongoose.Schema(
+  {
+    title: { type: String, required: true, trim: true, maxlength: 240 },
+    completed: { type: Boolean, default: false },
+    completedAt: { type: Date, default: null },
+  },
+  { _id: true },
+);
+
+const taskSchema = new mongoose.Schema(
+  {
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    title: { type: String, required: true, trim: true, maxlength: 240 },
+    priority: { type: String, enum: ["High", "Normal", "Low"], default: "Normal" },
+    deadline: { type: Date, default: null },
+    estimatedMinutes: { type: Number, required: true, min: 1, max: 1440 },
+    steps: { type: [stepSchema], default: [] },
+    completed: { type: Boolean, default: false },
+  },
+  { timestamps: true },
+);
+
+taskSchema.index({ userId: 1, completed: 1, deadline: 1 });
+
+export default mongoose.models.Task ?? mongoose.model("Task", taskSchema);
