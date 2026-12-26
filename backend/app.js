@@ -10,6 +10,7 @@ import Notification from "./models/Notification.js";
 import Reward from "./models/Reward.js";
 import Task from "./models/Task.js";
 import User from "./models/User.js";
+import { createStepGenerator, normalizeSteps } from "./services/step-generator.js";
 
 const asyncRoute = (handler) => (req, res, next) => {
   Promise.resolve(handler(req, res, next)).catch(next);
@@ -35,6 +36,7 @@ export function createApp({
   sessionStore,
   getDatabaseState = () => mongoose.connection.readyState,
   models = userModels,
+  stepGenerator = createStepGenerator(),
 } = {}) {
   if (!sessionSecret || sessionSecret.length < 32) {
     throw new Error("SESSION_SECRET must be set to at least 32 characters.");
@@ -216,6 +218,13 @@ export function createApp({
     if (priorityStars !== undefined && (!Number.isInteger(priorityStars) || priorityStars < 1 || priorityStars > 5)) {
       return res.status(400).json({ error: "Priority stars must be a whole number from 1 to 5." });
     }
+    let savedSteps;
+    if (Array.isArray(steps) && steps.length > 0) {
+      savedSteps = normalizeSteps(steps);
+      if (!savedSteps) return res.status(400).json({ error: "Provide 3–8 valid tiny steps." });
+    } else {
+      savedSteps = await stepGenerator({ title, estimatedMinutes }) ?? "check error";
+    }
     const task = await models.Task.create({
       userId: req.session.userId,
       title,
@@ -223,7 +232,7 @@ export function createApp({
       priorityStars,
       deadline: deadline || null,
       estimatedMinutes,
-      steps,
+      steps: savedSteps,
     });
     return res.status(201).json({ task });
   }));

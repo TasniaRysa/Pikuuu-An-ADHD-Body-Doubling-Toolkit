@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import mongoose from "mongoose";
 import { createApp } from "./app.js";
 
@@ -66,15 +66,22 @@ describe("Pinku authentication and user data", () => {
   let baseUrl;
   let models;
   let databaseState;
+  let stepGenerator;
 
   beforeEach(async () => {
     models = fakeModels();
     databaseState = 1;
+    stepGenerator = vi.fn(async () => [
+      { title: "Open the task file", completed: false, completedAt: null },
+      { title: "Complete the first tiny part", completed: false, completedAt: null },
+      { title: "Check the task is started", completed: false, completedAt: null },
+    ]);
     const app = createApp({
       sessionSecret: "test-secret-with-at-least-thirty-two-characters",
       appOrigin: "http://localhost:5173",
       getDatabaseState: () => databaseState,
       models,
+      stepGenerator,
     });
     server = app.listen(0);
     await new Promise((resolve) => server.once("listening", resolve));
@@ -202,6 +209,57 @@ describe("Pinku authentication and user data", () => {
       body: { title: "stolen" },
     });
     expect(otherUserUpdate.response.status).toBe(404);
+  });
+
+  it("generates and saves steps once, skips generation for supplied steps and demo cache hits", async () => {
+    const user = await signup("steps@example.com");
+
+    const generated = await request("/api/tasks", {
+      method: "POST",
+      cookie: user.cookie,
+      body: { title: "Write a short letter", estimatedMinutes: 18, priorityStars: 3 },
+    });
+    expect(generated.response.status).toBe(201);
+    expect(generated.payload.task.steps.map((step) => step.title)).toEqual([
+      "Open the task file",
+      "Complete the first tiny part",
+      "Check the task is started",
+    ]);
+    expect(stepGenerator).toHaveBeenCalledTimes(1);
+
+    const supplied = await request("/api/tasks", {
+      method: "POST",
+      cookie: user.cookie,
+      body: {
+        title: "Use my own plan",
+        estimatedMinutes: 10,
+        steps: [
+          { title: "Choose one first item", completed: false },
+          { title: "Do that item", completed: false },
+          { title: "Pause and check in", completed: false },
+        ],
+      },
+    });
+    expect(supplied.response.status).toBe(201);
+    expect(supplied.payload.task.steps.map((step) => step.title)).toEqual([
+      "Choose one first item",
+      "Do that item",
+      "Pause and check in",
+    ]);
+    expect(stepGenerator).toHaveBeenCalledTimes(1);
+
+    const demo = await request("/api/tasks", {
+      method: "POST",
+      cookie: user.cookie,
+      body: { title: "Tidy my desk (just a little)", estimatedMinutes: 15 },
+    });
+    expect(demo.response.status).toBe(201);
+    expect(demo.payload.task.steps.map((step) => step.title)).toEqual([
+      "Pick up one cup",
+      "Put one thing back",
+      "Take a tiny stretch",
+    ]);
+    expect(stepGenerator).toHaveBeenCalledTimes(1);
   });
 
   it("reports readiness only when MongoDB is connected", async () => {

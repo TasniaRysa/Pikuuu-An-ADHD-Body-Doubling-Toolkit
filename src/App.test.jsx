@@ -26,7 +26,7 @@ describe("Pinku navigation and work flow", () => {
     fireEvent.click(screen.getByRole("button", { name: /save task/i }));
     expect(screen.getByRole("button", { name: "Water the plant", exact: true })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Work with Pinku", exact: true }));
-    expect(screen.getByText("Open the thing you need")).toBeInTheDocument();
+    expect(screen.getByText("Gather the watering supplies")).toBeInTheDocument();
   });
 
   it("shows a task-list anchored login prompt and opens the add form when accepted", () => {
@@ -136,7 +136,7 @@ describe("Pinku navigation and work flow", () => {
         body: expect.stringContaining("Task: Work on the project proposal"),
       }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Open body doubling" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start with Pinku" }));
     expect(screen.getByRole("button", { name: /start my gentle timer/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /pause timer/i })).not.toBeInTheDocument();
   });

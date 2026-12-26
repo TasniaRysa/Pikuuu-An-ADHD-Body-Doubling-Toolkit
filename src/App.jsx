@@ -79,6 +79,17 @@ const starterTasks = [
   },
 ];
 
+function getGuestFallbackSteps(title) {
+  const text = String(title ?? "").toLowerCase();
+  if (/plant|garden|water|flower/.test(text)) return ["Gather the watering supplies", "Fill the watering can", "Water one plant"];
+  if (/desk|tidy|clean|room|clutter/.test(text)) return ["Clear one small surface", "Put one item away", "Throw away or recycle one item"];
+  if (/message|email|reply|text/.test(text)) return ["Open the message", "Write one short first sentence", "Review and press send"];
+  if (/proposal|project|report|essay|writing|document/.test(text)) return ["Open the project file", "Read the task's first instruction", "Write one rough sentence"];
+  if (/laundry|wash|clothes/.test(text)) return ["Gather one pile of clothes", "Start one laundry load", "Move the first load to dry"];
+  if (/dish|kitchen|cook|meal/.test(text)) return ["Gather the items for this task", "Complete the first small part", "Clean or put away one item"];
+  return ["Set out the item needed to begin", "Complete the smallest obvious first part", "Check whether the task is finished"];
+}
+
 const timeLabel = (seconds) => `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 
 function getTaskSelectionReason(task, tasks) {
@@ -331,8 +342,6 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
             deadline: date?.toISOString() ?? null,
             priority: "Normal",
             priorityStars: 3,
-            steps: ["Open the thing you need", "Do the tiniest first bit", "Take a breath and check in"]
-              .map((step) => ({ title: step, completed: false })),
           },
         });
         task = fromApiTask(savedTask);
@@ -349,7 +358,7 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
         deadlineOrder: date?.getTime() ?? Number.MAX_SAFE_INTEGER,
         priority: "Normal",
         priorityStars: 3,
-        steps: ["Open the thing you need", "Do the tiniest first bit", "Take a breath and check in"],
+        steps: getGuestFallbackSteps(title),
         done: [],
         completed: false,
       };

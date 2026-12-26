@@ -97,6 +97,25 @@ private random value of at least 32 characters (for example, two concatenated
 UUIDs). URL-encode special characters in the Atlas database-user password.
 Keep `backend/.env` private; it is ignored by Git.
 
+To enable AI-generated tiny steps, set these backend-only values in
+`backend/.env`:
+
+- `OPENROUTER_API_KEY`: create a key in
+  [OpenRouter settings](https://openrouter.ai/settings/keys).
+- `OPENROUTER_MODEL`: a model slug currently available on OpenRouter's free
+  tier, chosen from [OpenRouter free models](https://openrouter.ai/models?max_price=0).
+
+Never place the OpenRouter key in React, Vite, or another frontend environment
+file. Pinku sends only the task title and estimated duration to OpenRouter.
+Free-model availability and quotas are shared across Pinku users and can
+change, so generation can fall back immediately to keyword templates. Known
+demo tasks are reused from prewritten cached steps and never call OpenRouter.
+The cache covers "Work on the project proposal", "Tidy my desk (just a little)",
+and "Reply to Maya's message"; signed-in and guest views reuse those existing
+demo step lists.
+Generated or fallback steps are saved in the task's existing `steps` array;
+loaded and edited tasks are not sent to OpenRouter again.
+
 From the repository root, install dependencies:
 
 ```bash
