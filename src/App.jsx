@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  BarChart3, Bell, Check, CheckCircle2, Clock3, Coins, Gem, Heart, ListTodo, Star,
+  BarChart3, Bell, CalendarDays, Check, CheckCircle2, Clock3, Coins, Gem, Heart, ListTodo, Star,
   Pause, Play, Plus, Sparkles, X,
 } from "lucide-react";
 import mascot from "../assets/character_polished.png";
 import TaskSteps, { toStepTitles } from "./TaskSteps.jsx";
 import TimeSelect from "./TimeSelect.jsx";
 import PinkuBar from "./PinkuBar.jsx";
+import LongGoals from "./LongGoals.jsx";
 
 async function apiRequest(path, { method = "GET", body } = {}) {
   const response = await fetch(`/api${path}`, {
@@ -557,6 +558,14 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
 
   // "Skip task" moves to the next open task without completing this one.
   const openTasks = ordered.filter((task) => !task.completed);
+  const longGoalRequest = (path, method, body) => apiRequest(`/long-goals${path}`, { method, body });
+
+  async function reloadPlan() {
+    const [taskData, rewardData] = await Promise.all([apiRequest("/tasks"), apiRequest("/rewards")]);
+    setTasks(taskData.tasks.map(fromApiTask));
+    setRewardLedger(rewardData.rewards);
+  }
+
   function skipTask() {
     const index = openTasks.findIndex((task) => task.id === activeTask.id);
     void chooseTask(openTasks[(index + 1) % openTasks.length]);
@@ -579,6 +588,7 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
               <button className="login-task-later" onClick={() => setShowTaskPrompt(false)}>Maybe later</button>
             </section>}
           </div>
+          <button className={`rail-button ${view === "goals" ? "selected" : ""}`} aria-label="Long-term targets" title="Long-term targets" aria-current={view === "goals" ? "page" : undefined} onClick={() => setView("goals")}><CalendarDays size={22} /></button>
           <button className={`rail-button ${view === "stats" ? "selected" : ""}`} aria-label="Stats" title="Stats" aria-current={view === "stats" ? "page" : undefined} onClick={() => setView("stats")}><BarChart3 size={22} /></button>
         </div>
         <div className="rail-bottom"><span className="rail-gem"><Gem size={18} /></span></div>
@@ -684,6 +694,7 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
           </section>
         )}
 
+        {user?.id && <LongGoals visible={view === "goals"} ready={!dataLoading} finishedKey={tasks.filter((task) => task.completed).length} call={longGoalRequest} onPlanChange={reloadPlan} />}
         {view === "tasks" && (
           <section className="content-view" aria-label="Task list">
             <div className="view-heading">

@@ -10,6 +10,7 @@ import Notification from "./models/Notification.js";
 import Reward from "./models/Reward.js";
 import Task from "./models/Task.js";
 import User from "./models/User.js";
+import { registerLongGoals } from "./long-goals.js";
 import { createStepGenerator, normalizeSteps, StepGenerationError } from "./services/step-generator.js";
 
 const asyncRoute = (handler) => (req, res, next) => {
@@ -413,7 +414,7 @@ export function createApp({
           type: "diamond",
           amount: 1,
           reason: "Finished a task",
-        }], { session: dbSession });
+        }], { session: dbSession, ordered: true });
         await models.User.updateOne(
           { _id: req.session.userId },
           { $inc: { coinBalance: stepRewards.length, diamondBalance: 1 } },
@@ -494,6 +495,8 @@ export function createApp({
     const rewards = await models.Reward.find({ userId: req.session.userId });
     return res.json({ rewards });
   }));
+
+  registerLongGoals(app, { requireAuth, asyncRoute, models });
 
   app.use((error, _req, res, _next) => {
     if (error instanceof StepGenerationError) {

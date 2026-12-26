@@ -18,6 +18,7 @@ export const PINKU_MESSAGES = [
 
 const MESSAGE_EVERY = 3 * 60 * 1000; // while the timer runs
 const MESSAGE_FOR = 8 * 1000;
+const isDesktop = navigator.userAgent.includes("Electron");
 
 export default function PinkuBar({ task, stepIndex, time, running, expired, canSkipTask, onStepDone, onSkipStep, onTaskDone, onSkipTask, onToggleTimer, onExtend }) {
   const [message, setMessage] = useState("");
@@ -25,13 +26,15 @@ export default function PinkuBar({ task, stepIndex, time, running, expired, canS
   const nextMessage = useRef(0);
   const drag = useRef(null);
   const [popup, setPopup] = useState(null); // separate always-on-top window
-  const canPopOut = "documentPictureInPicture" in window;
+  const canPopOut = isDesktop || "documentPictureInPicture" in window;
 
   useEffect(() => () => popup?.close(), [popup]);
 
   async function popOut() {
     try {
-      const pip = await window.documentPictureInPicture.requestWindow({ width: 680, height: 72, preferInitialWindowPlacement: true });
+      const pip = isDesktop
+        ? window.open("", "pinku-bar") // window options are set in electron.cjs
+        : await window.documentPictureInPicture.requestWindow({ width: 680, height: 72, preferInitialWindowPlacement: true });
       document.querySelectorAll('link[rel="stylesheet"], style').forEach((node) => pip.document.head.appendChild(node.cloneNode(true)));
       pip.document.body.className = "floating-bar-window";
       pip.addEventListener("pagehide", () => setPopup(null));
@@ -40,6 +43,11 @@ export default function PinkuBar({ task, stepIndex, time, running, expired, canS
       setMessage("Couldn't open the floating window. Try again.");
     }
   }
+  // Desktop app: float the bar as soon as there is a task.
+  useEffect(() => {
+    if (isDesktop) popOut();
+  }, []);
+
   const hasStep = stepIndex >= 0;
   const step = hasStep ? task.steps[stepIndex] : task.steps.length ? "All tiny steps done!" : "No tiny steps yet.";
 
