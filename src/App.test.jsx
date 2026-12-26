@@ -2,6 +2,14 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import App from "./App.jsx";
 
+function pickTime(time) {
+  const [hours, minutes] = time.split(":").map(Number);
+  const set = (part, value) => fireEvent.change(screen.getByLabelText(`Daily start time ${part}`), { target: { value } });
+  set("hour", String(hours % 12 || 12));
+  set("minute", String(minutes).padStart(2, "0"));
+  set("AM or PM", hours < 12 ? "AM" : "PM");
+}
+
 describe("Pinku navigation and work flow", () => {
   it("opens on Work with Pinku and navigates to task list and stats", () => {
     render(<App />);
@@ -26,7 +34,7 @@ describe("Pinku navigation and work flow", () => {
     fireEvent.click(screen.getByRole("button", { name: /save task/i }));
     expect(screen.getByRole("button", { name: "Water the plant", exact: true })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Work with Pinku", exact: true }));
-    expect(screen.getByText("Gather the watering supplies")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Gather the watering supplies" })).toBeInTheDocument();
   });
 
   it("shows a task-list anchored login prompt and opens the add form when accepted", () => {
@@ -77,7 +85,7 @@ describe("Pinku navigation and work flow", () => {
     });
 
     expect(screen.getByRole("heading", { name: "Pick up one cup" })).toBeInTheDocument();
-    expect(screen.getByText("15:00")).toBeInTheDocument();
+    expect(screen.getAllByText("15:00")).toHaveLength(2);
     expect(screen.getByRole("button", { name: /start my gentle timer/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /pause timer/i })).not.toBeInTheDocument();
   });
@@ -85,9 +93,9 @@ describe("Pinku navigation and work flow", () => {
   it("allows multiple daily reminder times without auto-starting the timer", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Task list" }));
-    fireEvent.change(screen.getByLabelText("Daily start time"), { target: { value: "09:00" } });
+    pickTime("09:00");
     fireEvent.click(screen.getByRole("button", { name: /add time/i }));
-    fireEvent.change(screen.getByLabelText("Daily start time"), { target: { value: "18:00" } });
+    pickTime("18:00");
     fireEvent.click(screen.getByRole("button", { name: /add time/i }));
 
     expect(screen.getByText("9:00 AM")).toBeInTheDocument();
@@ -118,7 +126,7 @@ describe("Pinku navigation and work flow", () => {
       minute: "2-digit",
       hourCycle: "h23",
     }).format(now);
-    fireEvent.change(screen.getByLabelText("Daily start time"), { target: { value: reminderTime } });
+    pickTime(reminderTime);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /add time/i }));
       await Promise.resolve();

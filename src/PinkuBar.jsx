@@ -1,0 +1,109 @@
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Check, CheckCheck, ChevronsRight, Pause, PictureInPicture2, Play, SkipForward } from "lucide-react";
+import mascot from "../assets/character_polished.png";
+
+export const PINKU_MESSAGES = [
+  "You're doing great!",
+  "I like your consistency.",
+  "One tiny step still counts.",
+  "I'm right here with you.",
+  "Starting was the hard part, and you did it.",
+  "Slow is perfectly fine.",
+  "Look at you, showing up!",
+  "No rush. Just the next little thing.",
+  "You're allowed to do it imperfectly.",
+  "I'm proud of you for trying.",
+];
+
+const MESSAGE_EVERY = 3 * 60 * 1000; // while the timer runs
+const MESSAGE_FOR = 8 * 1000;
+
+export default function PinkuBar({ task, stepIndex, time, running, expired, canSkipTask, onStepDone, onSkipStep, onTaskDone, onSkipTask, onToggleTimer, onExtend }) {
+  const [message, setMessage] = useState("");
+  const [position, setPosition] = useState(null); // null = default spot from the stylesheet
+  const nextMessage = useRef(0);
+  const drag = useRef(null);
+  const [popup, setPopup] = useState(null); // separate always-on-top window
+  const canPopOut = "documentPictureInPicture" in window;
+
+  useEffect(() => () => popup?.close(), [popup]);
+
+  async function popOut() {
+    try {
+      const pip = await window.documentPictureInPicture.requestWindow({ width: 680, height: 72, preferInitialWindowPlacement: true });
+      document.querySelectorAll('link[rel="stylesheet"], style').forEach((node) => pip.document.head.appendChild(node.cloneNode(true)));
+      pip.document.body.className = "floating-bar-window";
+      pip.addEventListener("pagehide", () => setPopup(null));
+      setPopup(pip);
+    } catch {
+      setMessage("Couldn't open the floating window. Try again.");
+    }
+  }
+  const hasStep = stepIndex >= 0;
+  const step = hasStep ? task.steps[stepIndex] : task.steps.length ? "All tiny steps done!" : "No tiny steps yet.";
+
+  function cheer() {
+    setMessage(PINKU_MESSAGES[nextMessage.current % PINKU_MESSAGES.length]);
+    nextMessage.current += 1;
+  }
+
+  useEffect(() => {
+    if (!running) return undefined;
+    const interval = window.setInterval(cheer, MESSAGE_EVERY);
+    return () => window.clearInterval(interval);
+  }, [running]);
+
+  useEffect(() => {
+    if (!message) return undefined;
+    const timeout = window.setTimeout(() => setMessage(""), MESSAGE_FOR);
+    return () => window.clearTimeout(timeout);
+  }, [message]);
+
+  // Drag the bar by any part that isn't a button.
+  function startDrag(event) {
+    if (popup || event.button !== 0 || event.target.closest("button")) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    drag.current = { dx: event.clientX - box.left, dy: event.clientY - box.top, width: box.width, height: box.height };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+
+  function moveDrag(event) {
+    if (!drag.current) return;
+    const { dx, dy, width, height } = drag.current;
+    const clamp = (value, max) => Math.min(Math.max(value, 0), Math.max(max, 0));
+    setPosition({ x: clamp(event.clientX - dx, window.innerWidth - width), y: clamp(event.clientY - dy, window.innerHeight - height) });
+  }
+
+  const stopDrag = () => { drag.current = null; };
+
+  const bar = (
+    <aside className="floating-bar" aria-label="Pinku floating bar" style={position && !popup ? { left: position.x, top: position.y, transform: "none" } : undefined} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag}>
+      <img className="floating-bar-mascot" src={mascot} alt="" draggable="false" />
+      <div className="floating-bar-text">
+        <strong title={task.title}>{task.title}</strong>
+        <span title={step}>{step}</span>
+      </div>
+      <div className="floating-bar-group" role="group" aria-label="Current step">
+        <small>Step</small>
+        <button type="button" aria-label="Step done" title="Step done" disabled={!hasStep} onClick={() => { onStepDone(); cheer(); }}><Check size={16} /></button>
+        <button type="button" aria-label="Skip step" title="Skip step" disabled={!hasStep} onClick={() => { onSkipStep(); cheer(); }}><SkipForward size={16} /></button>
+      </div>
+      <div className="floating-bar-group" role="group" aria-label="Whole task">
+        <small>Task</small>
+        <button type="button" aria-label="Task done" title="Whole task done" onClick={() => { onTaskDone(); cheer(); }}><CheckCheck size={16} /></button>
+        <button type="button" aria-label="Skip task" title="Skip to the next task" disabled={!canSkipTask} onClick={onSkipTask}><ChevronsRight size={16} /></button>
+      </div>
+      <div className="floating-bar-group">
+        <time>{time}</time>
+        {expired
+          ? <button type="button" className="floating-bar-extend" onClick={onExtend}>+10 min</button>
+          : <button type="button" aria-label={running ? "Pause bar timer" : "Start bar timer"} title={running ? "Pause timer" : "Start timer"} onClick={onToggleTimer}>{running ? <Pause size={16} /> : <Play size={16} />}</button>}
+      </div>
+      {canPopOut && !popup && <button type="button" aria-label="Float over other apps" title="Float over other apps" onClick={popOut}><PictureInPicture2 size={16} /></button>}
+      {message && <p className="floating-bar-message" role="status">{message}</p>}
+    </aside>
+  );
+
+  return popup ? createPortal(bar, popup.document.body) : bar;
+}

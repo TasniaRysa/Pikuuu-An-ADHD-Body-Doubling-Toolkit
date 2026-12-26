@@ -1,0 +1,64 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import App from "./App.jsx";
+import { PINKU_MESSAGES } from "./PinkuBar.jsx";
+
+const bar = () => within(screen.getByRole("complementary", { name: "Pinku floating bar" }));
+const press = (name) => act(async () => { fireEvent.click(bar().getByRole("button", { name })); });
+
+describe("floating Pinku bar", () => {
+  it("has 10 messages and finishes or skips steps", async () => {
+    expect(PINKU_MESSAGES).toHaveLength(10);
+    render(<App />);
+    expect(bar().getByText("Read the brief once")).toBeInTheDocument();
+    await press("Step done");
+    expect(bar().getByText("Write one messy sentence")).toBeInTheDocument();
+    expect(bar().getByRole("status")).toHaveTextContent(PINKU_MESSAGES[0]);
+    await press("Skip step");
+    expect(bar().getByText("All tiny steps done!")).toBeInTheDocument();
+  });
+
+  it("skips a task without completing it", async () => {
+    render(<App />);
+    await press("Skip task");
+    expect(bar().getByText("Tidy my desk (just a little)")).toBeInTheDocument();
+    expect(bar().getByText("15:00")).toBeInTheDocument();
+  });
+
+  it("moves to the next task and its time when the task is done", async () => {
+    render(<App />);
+    await press("Start bar timer");
+    await press("Task done");
+    expect(bar().getByText("Tidy my desk (just a little)")).toBeInTheDocument();
+    expect(bar().getByText("15:00")).toBeInTheDocument();
+    expect(bar().getByRole("button", { name: "Start bar timer" })).toBeInTheDocument();
+  });
+
+  it("runs the timer, cheers now and then, and pauses", async () => {
+    vi.useFakeTimers();
+    render(<App />);
+    await press("Start bar timer");
+    act(() => vi.advanceTimersByTime(1000));
+    expect(bar().getByText("24:59")).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(3 * 60 * 1000));
+    expect(bar().getByRole("status")).toBeInTheDocument();
+    await press("Pause bar timer");
+    expect(bar().getByRole("button", { name: "Start bar timer" })).toBeInTheDocument();
+  });
+
+  it("moves into an always-on-top window and comes back when it closes", async () => {
+    const frame = document.body.appendChild(document.createElement("iframe")); // a second document with its own window
+    const doc = frame.contentDocument;
+    const listeners = {};
+    const pip = { document: doc, addEventListener: (type, run) => { listeners[type] = run; }, close: vi.fn() };
+    vi.stubGlobal("documentPictureInPicture", { requestWindow: async () => pip });
+    render(<App />);
+    await press("Float over other apps");
+    expect(screen.queryByRole("complementary", { name: "Pinku floating bar" })).not.toBeInTheDocument();
+    await act(async () => { fireEvent.click(doc.querySelector('[aria-label="Step done"]')); });
+    expect(doc.body.textContent).toContain("Write one messy sentence");
+    act(() => listeners.pagehide());
+    expect(bar().getByText("Write one messy sentence")).toBeInTheDocument();
+  frame.remove();
+  });
+});

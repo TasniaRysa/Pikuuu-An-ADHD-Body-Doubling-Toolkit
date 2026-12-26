@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import App from "./App.jsx";
 
 const click = (name) => fireEvent.click(screen.getByRole("button", { name }));
@@ -43,25 +43,26 @@ describe("task and step management", () => {
   });
 
   it("replaces only unfinished steps with manual ones", async () => {
-    addOwnTask(["First", "Second"]);
-    click("Complete step: First");
-    click("Break down Big job manually");
+    render(<App />);
+    click("Task list");
+    click("Complete step: Pick up one cup");
+    click("Break down Tidy my desk (just a little) manually");
     fireEvent.change(screen.getByLabelText("Your own steps, one per line"), { target: { value: "Mine" } });
     click("Save my steps");
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save my steps" })).not.toBeInTheDocument());
-    expect(screen.getByRole("button", { name: "First completed" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pick up one cup completed" })).toBeInTheDocument();
     expect(screen.getByText("Mine")).toBeInTheDocument();
-    expect(screen.queryByText("Second")).not.toBeInTheDocument();
+    expect(screen.queryByText("Put one thing back")).not.toBeInTheDocument();
   });
 
-  it("deletes a task only after confirmation", async () => {
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal("confirm", confirm);
+  it("deletes a task in one click", () => {
     addOwnTask(["First"]);
     click("Delete task Big job");
-    expect(screen.getByRole("button", { name: "Big job" })).toBeInTheDocument();
-    confirm.mockReturnValue(true);
-    click("Delete task Big job");
     expect(screen.queryByRole("button", { name: "Big job" })).not.toBeInTheDocument();
+  });
+
+  it("does not offer manual breakdown for steps the user wrote", () => {
+    addOwnTask(["First"]);
+    expect(screen.queryByRole("button", { name: "Break down Big job manually" })).not.toBeInTheDocument();
   });
 });

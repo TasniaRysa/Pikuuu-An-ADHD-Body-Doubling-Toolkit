@@ -6,6 +6,7 @@ import {
 import mascot from "../assets/character_polished.png";
 import TaskSteps, { toStepTitles } from "./TaskSteps.jsx";
 import TimeSelect from "./TimeSelect.jsx";
+import PinkuBar from "./PinkuBar.jsx";
 
 async function apiRequest(path, { method = "GET", body } = {}) {
   const response = await fetch(`/api${path}`, {
@@ -243,7 +244,9 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
 
   useEffect(() => {
     if (!running || remaining <= 0) return undefined;
-    const timer = window.setInterval(() => setRemaining((value) => Math.max(0, value - 1)), 1000);
+    // Measure real elapsed time: browsers slow down timers in background tabs.
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => setRemaining(Math.max(0, remaining - Math.round((Date.now() - startedAt) / 1000))), 1000);
     return () => window.clearInterval(timer);
   }, [running, remaining]);
 
@@ -311,14 +314,24 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
     setMessage("Tiny step done — you earned a coin!");
   }
 
+  // Only the task being worked on affects the timer: move on to the next one.
+  async function leaveFinishedTask(task) {
+    if (activeTask?.id !== task.id) return;
+    const next = ordered.find((item) => !item.completed && item.id !== task.id);
+    setRunning(false);
+    setExpired(false);
+    setActiveId(next?.id);
+    if (next) setRemaining(next.duration * 60);
+    await closeActiveSession("completed");
+  }
+
   async function finishTask(task) {
     if (user?.id) {
       try {
         const result = await apiRequest(`/tasks/${task.id}/complete`, { method: "POST", body: {} });
         setTasks((list) => list.map((item) => item.id === task.id ? fromApiTask(result.task) : item));
         setRewardLedger((list) => [...list, ...result.rewards]);
-        await closeActiveSession("completed");
-        setRunning(false);
+        await leaveFinishedTask(task);
         setMessage("Full task finished — a diamond star for you!");
       } catch (error) {
         setDataError(error.message);
@@ -328,7 +341,7 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
     setTasks((list) => list.map((item) => item.id === task.id
       ? { ...item, completed: true, done: item.steps.map((_, i) => i) }
       : item));
-    setRunning(false);
+    await leaveFinishedTask(task);
     setMessage("Full task finished — a diamond star for you!");
   }
 
@@ -542,6 +555,13 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
     setRunning(false);
   }
 
+  // "Skip task" moves to the next open task without completing this one.
+  const openTasks = ordered.filter((task) => !task.completed);
+  function skipTask() {
+    const index = openTasks.findIndex((task) => task.id === activeTask.id);
+    void chooseTask(openTasks[(index + 1) % openTasks.length]);
+  }
+
   return (
     <main className="app">
       <nav className="rail" aria-label="Pinku sections">
@@ -563,6 +583,21 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
         </div>
         <div className="rail-bottom"><span className="rail-gem"><Gem size={18} /></span></div>
       </nav>
+
+      {!dataLoading && activeTask && <PinkuBar
+        task={activeTask}
+        stepIndex={stepIndex}
+        time={timeLabel(remaining)}
+        running={running}
+        expired={expired}
+        canSkipTask={openTasks.length > 1}
+        onStepDone={() => finishStep(activeTask, stepIndex)}
+        onSkipStep={() => skipStep(activeTask, stepIndex)}
+        onTaskDone={() => finishTask(activeTask)}
+        onSkipTask={skipTask}
+        onToggleTimer={() => running ? pauseTimer() : startTimer()}
+        onExtend={() => startTimer(10)}
+      />}
 
       <div className="app-content">
         <header className="topbar">

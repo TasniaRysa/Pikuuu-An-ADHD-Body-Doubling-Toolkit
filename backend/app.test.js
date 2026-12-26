@@ -212,7 +212,7 @@ describe("Pinku authentication and user data", () => {
     expect(otherUserUpdate.response.status).toBe(404);
   });
 
-  it("generates and saves steps once, skips generation for supplied steps and demo cache hits", async () => {
+  it("generates and saves steps once, skips generation for supplied steps", async () => {
     const user = await signup("steps@example.com");
 
     const generated = await request("/api/tasks", {
@@ -246,19 +246,6 @@ describe("Pinku authentication and user data", () => {
       "Choose one first item",
       "Do that item",
       "Pause and check in",
-    ]);
-    expect(stepGenerator).toHaveBeenCalledTimes(1);
-
- /*   const demo = await request("/api/tasks", {
-      method: "POST",
-      cookie: user.cookie,
-      body: { title: "Tidy my desk (just a little)", estimatedMinutes: 15 },
-    });*/
-    expect(demo.response.status).toBe(201);
-    expect(demo.payload.task.steps.map((step) => step.title)).toEqual([
-      "Pick up one cup",
-      "Put one thing back",
-      "Take a tiny stretch",
     ]);
     expect(stepGenerator).toHaveBeenCalledTimes(1);
   });

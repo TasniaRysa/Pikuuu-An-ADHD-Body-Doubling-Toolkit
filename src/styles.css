@@ -245,3 +245,28 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .current-step, .task-row, .start-times-card, .add-form, .stat-card, .stats-note, .header-timer { background: #ffffffc7; }
 .mascot-stage::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: url("./assets/pinku-cloud-background.png") center / cover; opacity: 0; }
 .screen-heading p, .view-heading p, .step-copy p, .step-progress small, .step-action small, .work-controls > span, .wordmark small, .task-metadata, .step-edit, .stat-card p, .start-times-heading p, .start-times-footnote, .no-start-times, .notification-badge { color: #664458; }
+
+/* Floating Pinku bar */
+.floating-bar { position: fixed; z-index: 6; top: 18px; left: calc(50% + 38px); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 140px); display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 8px 14px 8px 68px; border: 1px solid #ffe6f3; border-radius: 18px; background: linear-gradient(135deg, #f7c7df 0%, #fff2f8 22%, #e59ac2 48%, #f9d5e8 68%, #c96a9d 100%); box-shadow: inset 0 1px 2px #fff, inset 0 -2px 5px #7b345a40, 0 10px 26px #4c254040; color: #4a2d43; cursor: grab; touch-action: none; user-select: none; }
+.floating-bar:active { cursor: grabbing; }
+.floating-bar-mascot { position: absolute; left: -30px; top: 50%; width: 92px; height: 82px; object-fit: contain; transform: translateY(-50%); filter: drop-shadow(0 5px 8px #3b1d3070); pointer-events: none; }
+.floating-bar-text { display: flex; flex-direction: column; width: 220px; min-width: 0; }
+.floating-bar-text > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.floating-bar-text strong { font: 900 15px 'Nunito', sans-serif; }
+.floating-bar-text span { font-size: 13px; color: #5f3a51; }
+.floating-bar-group { display: flex; align-items: center; gap: 5px; }
+.floating-bar-group small { font-size: 11px; font-weight: 800; }
+.floating-bar-group time { min-width: 56px; font: 900 18px 'Nunito', sans-serif; font-variant-numeric: tabular-nums; }
+.floating-bar button { min-width: 32px; height: 32px; display: grid; place-items: center; padding: 0 6px; border: 1px solid #fff9; border-radius: 10px; color: #7a2e58; background: linear-gradient(145deg, #fff, #f4cfe0); box-shadow: 0 2px 5px #6c325240; }
+.floating-bar button:hover:not(:disabled) { filter: brightness(1.07); }
+.floating-bar button:disabled { opacity: .45; cursor: default; }
+.floating-bar .floating-bar-extend { font-size: 12px; font-weight: 800; }
+.floating-bar-message { position: absolute; top: calc(100% + 9px); left: 20px; margin: 0; padding: 7px 13px; border: 1px solid #eac8d9; border-radius: 12px; background: #fffafd; box-shadow: 0 6px 16px #522d4626; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.floating-bar ~ .app-content { padding-top: 84px; }
+@media (max-width: 780px) { .floating-bar ~ .app-content { padding-top: 130px; } }
+@media (max-width: 560px) { .floating-bar { left: calc(50% + 31px); max-width: calc(100vw - 96px); } .floating-bar-text { width: 100%; } .floating-bar ~ .app-content { padding-top: 190px; } }
+.floating-bar-window { margin: 0; height: 100vh; overflow: hidden; }
+.floating-bar-window .floating-bar { position: relative; top: 0; left: 0; transform: none; box-sizing: border-box; width: 100%; max-width: none; height: 100vh; flex-wrap: nowrap; padding: 4px 10px 4px 96px; border: 0; border-radius: 0; box-shadow: none; cursor: default; }
+.floating-bar-window .floating-bar-mascot { left: 4px; max-height: 100%; }
+.floating-bar-window .floating-bar-text { flex: 1; width: auto; }
+.floating-bar-window .floating-bar-message { top: auto; bottom: 1px; left: 96px; padding: 0 8px; box-shadow: none; font-size: 11px; }
