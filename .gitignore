@@ -24,3 +24,5 @@ pnpm-debug.log*
 # Operating system files
 .DS_Store
 Thumbs.db
+
+*.zip
