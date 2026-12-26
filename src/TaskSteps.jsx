@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { Check, Plus } from "lucide-react";
+import { Check, Plus, Trash2 } from "lucide-react";
 
 const PREVIEW_COUNT = 3;
 
 export const toStepTitles = (text) => text.split("\n").map((line) => line.trim()).filter(Boolean);
 
-export default function TaskSteps({ task, onComplete, onSkip, onEdit, onDelete, onAdd, onReplace }) {
+export default function TaskSteps({ task, onComplete, onSkip, onEdit, onDelete, onAdd, onReplace, onDeleteTask }) {
   const [showAll, setShowAll] = useState(false);
   const [editing, setEditing] = useState(null);
   const [editValue, setEditValue] = useState("");
@@ -20,9 +20,8 @@ export default function TaskSteps({ task, onComplete, onSkip, onEdit, onDelete, 
   const start = showAll ? 0 : firstOpen < 0 ? lastStart : Math.min(firstOpen, lastStart);
   const end = showAll ? task.steps.length : start + PREVIEW_COUNT;
 
-  const madeBy = task.stepsSource === "manual" ? "You wrote these small steps."
-    : task.stepsSource === "ai" ? "The small steps are made by AI."
-      : "The small steps were made automatically.";
+  const madeBy = task.stepsSource === "ai" ? "The small steps are made by AI."
+    : "The small steps were made automatically.";
 
   async function saveEdit(index) {
     const value = editValue.trim();
@@ -49,7 +48,7 @@ export default function TaskSteps({ task, onComplete, onSkip, onEdit, onDelete, 
 
   return (
     <div className="task-steps">
-      {!task.completed && <div className="manual-offer">
+      {!task.completed && task.stepsSource !== "manual" && <div className="manual-offer">
         <span>{madeBy} Want to break the task down manually?</span>
         <button type="button" aria-label={`Break down ${task.title} manually`} aria-expanded={manual} onClick={() => setManual((value) => !value)}>{manual ? "Cancel" : "Yes"}</button>
         {manual && <form onSubmit={submitManual} style={{ width: "100%" }}>
@@ -78,13 +77,16 @@ export default function TaskSteps({ task, onComplete, onSkip, onEdit, onDelete, 
         {showAll ? "Show fewer steps" : `Show all steps (${task.steps.length})`}
       </button>}
 
-      {!task.completed && (adding
-        ? <form className="step-form" onSubmit={submitNewStep}>
-          <input autoFocus aria-label="New step" maxLength={240} placeholder="Another tiny step" value={newStep} onChange={(event) => setNewStep(event.target.value)} />
-          <button type="submit">Add</button>
-          <button type="button" onClick={() => { setAdding(false); setNewStep(""); }}>Cancel</button>
-        </form>
-        : <button type="button" className="add-step" aria-label={`Add a step to ${task.title}`} onClick={() => setAdding(true)}><Plus size={14} /> Add step</button>)}
+      <div className="step-footer">
+        {!task.completed && (adding
+          ? <form className="step-form" onSubmit={submitNewStep}>
+            <input autoFocus aria-label="New step" maxLength={240} placeholder="Another tiny step" value={newStep} onChange={(event) => setNewStep(event.target.value)} />
+            <button type="submit">Add</button>
+            <button type="button" onClick={() => { setAdding(false); setNewStep(""); }}>Cancel</button>
+          </form>
+          : <button type="button" className="add-step" aria-label={`Add a step to ${task.title}`} onClick={() => setAdding(true)}><Plus size={14} /> Add step</button>)}
+        <button type="button" className="delete-task" aria-label={`Delete task ${task.title}`} onClick={onDeleteTask}><Trash2 size={14} /> Delete task</button>
+      </div>
     </div>
   );
 }

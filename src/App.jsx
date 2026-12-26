@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BarChart3, Bell, Check, CheckCircle2, Clock3, Coins, Gem, Heart, ListTodo, Star,
-  Pause, Play, Plus, Sparkles, Trash2, X,
+  Pause, Play, Plus, Sparkles, X,
 } from "lucide-react";
 import mascot from "../assets/character_polished.png";
 import TaskSteps, { toStepTitles } from "./TaskSteps.jsx";
+import TimeSelect from "./TimeSelect.jsx";
 
 async function apiRequest(path, { method = "GET", body } = {}) {
   const response = await fetch(`/api${path}`, {
@@ -438,7 +439,7 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
   }
 
   async function deleteTask(task) {
-    if (!window.confirm(`Delete "${task.title}" and its steps? This can't be undone.`)) return;
+   // if (!window.confirm(`Delete "${task.title}" and its steps? This can't be undone.`)) return;
     if (user?.id) {
       try {
         await apiRequest(`/tasks/${task.id}`, { method: "DELETE" });
@@ -657,8 +658,8 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
                 </button>}
               </div>
               <form className="start-time-form" onSubmit={addStartTime}>
-                <label htmlFor="daily-start-time">Add a daily start time</label>
-                <input id="daily-start-time" aria-label="Daily start time" type="time" value={draftStartTime} onChange={(event) => setDraftStartTime(event.target.value)} />
+                                <span className="time-label">Add a daily start time</span>
+                <TimeSelect label="Daily start time" value={draftStartTime} onChange={setDraftStartTime} />
                 <button className="primary-button" type="submit" disabled={!draftStartTime || dailyStartTimes.includes(draftStartTime) || dailyStartTimes.length >= 8}><Plus size={15} /> Add time</button>
               </form>
               {dailyStartTimes.length > 0
@@ -673,7 +674,10 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
             {adding && <form className="add-form" onSubmit={addTask}>
               <label>What’s on your mind?<input autoFocus placeholder="Any task you want to remember…" value={draftTitle} onChange={(event) => setDraftTitle(event.target.value)} /></label>
               <label>Time needed (minutes)<input aria-label="Time needed in minutes" type="number" min="1" value={draftMinutes} onChange={(event) => setDraftMinutes(event.target.value)} /></label>
-              <label>Real deadline (optional)<input aria-label="Real deadline" type="datetime-local" value={draftDeadline} onChange={(event) => setDraftDeadline(event.target.value)} /></label>
+                           <div className="deadline-field">
+                <label>Real deadline (optional)<input aria-label="Real deadline" type="date" value={draftDeadline.slice(0, 10)} onChange={(event) => setDraftDeadline(event.target.value ? `${event.target.value}T${draftDeadline.slice(11) || "23:59"}` : "")} /></label>
+                <TimeSelect label="Deadline time" disabled={!draftDeadline} value={draftDeadline.slice(11)} onChange={(time) => setDraftDeadline(`${draftDeadline.slice(0, 10)}T${time}`)} />
+              </div>
               <button className="primary-button" type="submit"><Plus size={16} /> Save task</button>
               <div className="manual-offer">
                 <span>We break your big tasks automatically, want to break them manually?</span>
@@ -697,6 +701,7 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
                     onDelete={(index) => deleteStep(task, index)}
                     onAdd={(title) => addStep(task, title)}
                     onReplace={(titles) => replaceSteps(task, titles)}
+                     onDeleteTask={() => deleteTask(task)}
                   />
                 </div>
                 <div className="task-side">
@@ -716,7 +721,7 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
                   </div>
                   {!task.completed && <button className="choose-task" onClick={() => { chooseTask(task); setView("work"); }}>Work with Pinku <span>→</span></button>}
                   {task.completed && <span className="earned-star"><Gem size={14} /> Diamond star earned</span>}
-                  <button type="button" className="delete-task" aria-label={`Delete task ${task.title}`} onClick={() => deleteTask(task)}><Trash2 size={13} /> Delete task</button>
+                 
                 </div>
               </article>)}
             </div>
