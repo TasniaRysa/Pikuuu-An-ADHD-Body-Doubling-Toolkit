@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, CheckCheck, ChevronsRight, Pause, PictureInPicture2, Play, SkipForward } from "lucide-react";
-import mascot from "../assets/character_polished.png";
+import PinkuFace from "./PinkuFace.jsx";
 
 export const PINKU_MESSAGES = [
   "You're doing great!",
@@ -87,7 +87,7 @@ export default function PinkuBar({ task, stepIndex, time, running, expired, canS
 
   const bar = (
     <aside className="floating-bar" aria-label="Pinku floating bar" style={position && !popup ? { left: position.x, top: position.y, transform: "none" } : undefined} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag}>
-      <img className="floating-bar-mascot" src={mascot} alt="" draggable="false" />
+      <PinkuFace className="floating-bar-mascot" />
       <div className="floating-bar-text">
         <strong title={task.title}>{task.title}</strong>
         <span title={step}>{step}</span>

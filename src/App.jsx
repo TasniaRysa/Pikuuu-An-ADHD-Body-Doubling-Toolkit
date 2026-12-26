@@ -4,6 +4,7 @@ import {
   Pause, Play, Plus, Sparkles, X,
 } from "lucide-react";
 import mascot from "../assets/character_polished.png";
+import PinkuFace from "./PinkuFace.jsx";
 import TaskSteps, { toStepTitles } from "./TaskSteps.jsx";
 import TimeSelect from "./TimeSelect.jsx";
 import PinkuBar from "./PinkuBar.jsx";
@@ -647,7 +648,7 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
               <div className="stage-glow" />
               <div className="stage-orbit" />
               <span className="stage-star star-left">✦</span><span className="stage-star star-right">✧</span>
-              <img src={mascot} className="hero-mascot" alt="Pinku, your body-doubling buddy" />
+              <PinkuFace className="hero-mascot" label="Pinku, your body-doubling buddy" />
               <span className="presence-pill"><i /> HERE WITH YOU</span>
             </div>
             <section className="current-step">

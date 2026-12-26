@@ -300,3 +300,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .goal-edit input.goal-total { flex: 0 0 90px; }
 .goal-kind { flex: 0 0 auto; padding: 1px 7px; border-radius: 8px; color: var(--pink-dark); background: #f8e1ed; font-size: 11px; font-weight: 700; }
 .goal-soft:disabled { opacity: .5; cursor: not-allowed; }
+/* Pinku breathes and blinks */
+.pinku-face { animation: pinku-breathe 4s ease-in-out infinite; }
+.pinku-eyelids { opacity: 0; animation: pinku-blink 5s infinite; }
+@keyframes pinku-breathe { 50% { scale: 1.06; } }
+@keyframes pinku-blink { 0%, 93%, 97%, 100% { opacity: 0; } 94%, 96% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pinku-face, .pinku-eyelids { animation: none; } }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Heart, Sparkles } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import mascot from "../assets/character_polished.png";
+import PinkuFace from "./PinkuFace.jsx";
 
 export default function AuthPage() {
   const navigate = useNavigate();
@@ -60,7 +60,7 @@ export default function AuthPage() {
           <h1>Big things begin with one tiny step.</h1>
           <p>Pinku is your kind, no-pressure body-doubling buddy—helping you break tasks into little steps, find a soft rhythm, and celebrate every win.</p>
         </div>
-        <img className="landing-mascot" src={mascot} alt="Pinku, your gentle body-doubling buddy" />
+        <PinkuFace className="landing-mascot" label="Pinku, your gentle body-doubling buddy" />
         <p className="landing-punchline">You don’t have to do it all.<br /><strong>Just begin, together.</strong></p>
         <span className="landing-sparkle sparkle-one">✦</span>
         <span className="landing-sparkle sparkle-two">✧</span>
