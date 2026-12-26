@@ -54,7 +54,7 @@ export function createApp({
       },
     },
   }));
-  app.use(express.json({ limit: "16kb" }));
+  app.use(express.json({ limit: "256kb" }));
   app.use("/api", (req, res, next) => {
     if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
     if (req.get("origin") !== expectedOrigin) {
@@ -220,8 +220,8 @@ export function createApp({
     }
     let savedSteps;
     if (Array.isArray(steps) && steps.length > 0) {
-      savedSteps = normalizeSteps(steps);
-      if (!savedSteps) return res.status(400).json({ error: "Provide 3–8 valid tiny steps." });
+      savedSteps = normalizeSteps(steps, { min: 1 });
+      if (!savedSteps) return res.status(400).json({ error: "Each tiny step needs 1–240 characters." });
     } else {
       savedSteps = normalizeSteps(await stepGenerator({ title, estimatedMinutes }));
       if (!savedSteps) {
@@ -236,6 +236,7 @@ export function createApp({
       deadline: deadline || null,
       estimatedMinutes,
       steps: savedSteps,
+      stepsSource: Array.isArray(steps) && steps.length > 0 ? "manual" : "ai",
     });
     return res.status(201).json({ task });
   }));
@@ -260,6 +261,57 @@ export function createApp({
       { new: true, runValidators: true },
     );
     if (!task) return res.status(404).json({ error: "Task not found." });
+    return res.json({ task });
+  }));
+
+  app.delete("/api/tasks/:taskId", requireAuth, asyncRoute(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.taskId)) return res.status(400).json({ error: "Invalid task ID." });
+    const owned = { userId: req.session.userId };
+    const task = await models.Task.findOneAndDelete({ _id: req.params.taskId, ...owned });
+    if (!task) return res.status(404).json({ error: "Task not found." });
+    // Earned rewards are kept; only records that point at the deleted task are removed.
+    await models.FocusSession.deleteMany({ taskId: req.params.taskId, ...owned });
+    await models.Notification.deleteMany({ taskId: req.params.taskId, ...owned });
+    return res.sendStatus(204);
+  }));
+
+  // Add one step to the end of the list.
+  app.post("/api/tasks/:taskId/steps", requireAuth, asyncRoute(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.taskId)) return res.status(400).json({ error: "Invalid task ID." });
+    const title = typeof req.body?.title === "string" ? req.body.title.trim() : "";
+    if (!title || title.length > 240) return res.status(400).json({ error: "Enter a step title of at most 240 characters." });
+    const task = await models.Task.findOneAndUpdate(
+      { _id: req.params.taskId, userId: req.session.userId, completed: false },
+      { $push: { steps: { title } } },
+      { new: true, runValidators: true },
+    );
+    if (!task) return res.status(404).json({ error: "An incomplete task was not found." });
+    return res.status(201).json({ task });
+  }));
+
+  // Replace the unfinished steps with the user's own; finished steps are kept.
+  app.put("/api/tasks/:taskId/steps", requireAuth, asyncRoute(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.taskId)) return res.status(400).json({ error: "Invalid task ID." });
+    const steps = normalizeSteps(req.body?.steps, { min: 1 });
+    if (!steps) return res.status(400).json({ error: "Each tiny step needs 1–240 characters." });
+    const task = await models.Task.findOne({ _id: req.params.taskId, userId: req.session.userId, completed: false });
+    if (!task) return res.status(404).json({ error: "An incomplete task was not found." });
+    task.steps = [...task.steps.filter((step) => step.completed), ...steps];
+    task.stepsSource = "manual";
+    await task.save();
+    return res.json({ task });
+  }));
+
+  app.delete("/api/tasks/:taskId/steps/:stepId", requireAuth, asyncRoute(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.taskId) || !mongoose.isValidObjectId(req.params.stepId)) {
+      return res.status(400).json({ error: "Invalid task or step ID." });
+    }
+    const task = await models.Task.findOneAndUpdate(
+      { _id: req.params.taskId, userId: req.session.userId, completed: false, "steps._id": req.params.stepId },
+      { $pull: { steps: { _id: req.params.stepId } } },
+      { new: true },
+    );
+    if (!task) return res.status(404).json({ error: "Task or step not found." });
     return res.json({ task });
   }));
 

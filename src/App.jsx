@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BarChart3, Bell, Check, CheckCircle2, Clock3, Coins, Gem, Heart, ListTodo, Star,
-  Pause, Play, Plus, Sparkles, X,
+  Pause, Play, Plus, Sparkles, Trash2, X,
 } from "lucide-react";
 import mascot from "../assets/character_polished.png";
+import TaskSteps, { toStepTitles } from "./TaskSteps.jsx";
 
 async function apiRequest(path, { method = "GET", body } = {}) {
   const response = await fetch(`/api${path}`, {
@@ -35,6 +36,7 @@ function fromApiTask(task) {
     priorityStars: task.priorityStars ?? legacyPriorityStars,
     stepIds: task.steps.map((step) => step._id),
     steps: task.steps.map((step) => step.title),
+    stepsSource: task.stepsSource,
     done: task.steps.flatMap((step, index) => step.completed ? [index] : []),
     completed: task.completed,
   };
@@ -113,8 +115,8 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
   const [draftTitle, setDraftTitle] = useState("");
   const [draftMinutes, setDraftMinutes] = useState("20");
   const [draftDeadline, setDraftDeadline] = useState("");
-  const [editing, setEditing] = useState(null);
-  const [editValue, setEditValue] = useState("");
+  const [draftManual, setDraftManual] = useState(false);
+  const [draftSteps, setDraftSteps] = useState("");
   const [message, setMessage] = useState("");
   const [reminderToast, setReminderToast] = useState("");
   const [activeSessionId, setActiveSessionId] = useState(null);
@@ -330,6 +332,7 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
     if (!title) return;
     const duration = Math.max(1, Number(draftMinutes) || 20);
     const date = draftDeadline ? new Date(draftDeadline) : null;
+    const ownSteps = draftManual ? toStepTitles(draftSteps) : [];
     let task;
     if (user?.id) {
       try {
@@ -342,6 +345,7 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
             deadline: date?.toISOString() ?? null,
             priority: "Normal",
             priorityStars: 3,
+            ...(ownSteps.length ? { steps: ownSteps.map((step) => ({ title: step })) } : {}),
           },
         });
         task = fromApiTask(savedTask);
@@ -358,7 +362,8 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
         deadlineOrder: date?.getTime() ?? Number.MAX_SAFE_INTEGER,
         priority: "Normal",
         priorityStars: 3,
-        steps: getGuestFallbackSteps(title),
+        steps: ownSteps.length ? ownSteps : getGuestFallbackSteps(title),
+        stepsSource: ownSteps.length ? "manual" : undefined,
         done: [],
         completed: false,
       };
@@ -369,6 +374,8 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
     setDraftTitle("");
     setDraftMinutes("20");
     setDraftDeadline("");
+    setDraftManual(false);
+    setDraftSteps("");
     setAdding(false);
     setMessage("Saved for later. You did the remembering part!");
   }
@@ -386,33 +393,72 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
     setTasks((list) => list.map((task) => task.id === taskId ? { ...task, priorityStars } : task));
   }
 
-  async function saveEdit(taskId, index) {
-    const value = editValue.trim();
-    if (value) {
-      if (user?.id) {
-        const task = tasks.find((item) => item.id === taskId);
-        if (!task?.stepIds?.[index]) {
-          setDataError("Could not find that task step.");
-          setEditing(null);
-          return;
-        }
-        try {
-          const { task: updatedTask } = await apiRequest(`/tasks/${taskId}/steps/${task.stepIds[index]}`, {
-            method: "PATCH",
-            body: { title: value },
-          });
-          setTasks((list) => list.map((item) => item.id === taskId ? fromApiTask(updatedTask) : item));
-          setDataError("");
-        } catch (error) {
-          setDataError(error.message);
-        }
-      } else {
-        setTasks((list) => list.map((task) => task.id === taskId
-          ? { ...task, steps: task.steps.map((step, i) => i === index ? value : step) }
-          : task));
+  // Sends a step change to the API (signed in) or applies it locally (guest).
+  async function changeSteps(task, path, options, applyLocally) {
+    if (user?.id) {
+      try {
+        const { task: updatedTask } = await apiRequest(`/tasks/${task.id}${path}`, options);
+        setTasks((list) => list.map((item) => item.id === task.id ? fromApiTask(updatedTask) : item));
+        setDataError("");
+      } catch (error) {
+        setDataError(error.message);
+        return false;
+      }
+    } else {
+      setTasks((list) => list.map((item) => item.id === task.id ? applyLocally(item) : item));
+    }
+    return true;
+  }
+
+  function editStep(task, index, title) {
+    return changeSteps(task, `/steps/${task.stepIds?.[index]}`, { method: "PATCH", body: { title } },
+      (item) => ({ ...item, steps: item.steps.map((step, i) => i === index ? title : step) }));
+  }
+
+  function addStep(task, title) {
+    return changeSteps(task, "/steps", { method: "POST", body: { title } },
+      (item) => ({ ...item, steps: [...item.steps, title] }));
+  }
+
+  function deleteStep(task, index) {
+    return changeSteps(task, `/steps/${task.stepIds?.[index]}`, { method: "DELETE" },
+      (item) => ({
+        ...item,
+        steps: item.steps.filter((_, i) => i !== index),
+        done: item.done.filter((i) => i !== index).map((i) => i > index ? i - 1 : i),
+      }));
+  }
+
+  function replaceSteps(task, titles) {
+    return changeSteps(task, "/steps", { method: "PUT", body: { steps: titles.map((title) => ({ title })) } },
+      (item) => {
+        const finished = item.steps.filter((_, i) => item.done.includes(i));
+        return { ...item, steps: [...finished, ...titles], done: finished.map((_, i) => i), stepsSource: "manual" };
+      });
+  }
+
+  async function deleteTask(task) {
+    if (!window.confirm(`Delete "${task.title}" and its steps? This can't be undone.`)) return;
+    if (user?.id) {
+      try {
+        await apiRequest(`/tasks/${task.id}`, { method: "DELETE" });
+        setDataError("");
+      } catch (error) {
+        setDataError(error.message);
+        return;
       }
     }
-    setEditing(null);
+    setTasks((list) => list.filter((item) => item.id !== task.id));
+    if (reminderToast && reminderToast.taskId === task.id) setReminderToast("");
+    if (activeTask?.id === task.id) {
+      const next = ordered.find((item) => !item.completed && item.id !== task.id);
+      setActiveId(next?.id);
+      setRemaining(next ? next.duration * 60 : 25 * 60);
+      setRunning(false);
+      setExpired(false);
+      setActiveSessionId(null);
+    }
+    setMessage("Task deleted.");
   }
 
   function skipStep(task, index) {
@@ -565,7 +611,7 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
                   </select>
                 </label>
                 <span className="overline">YOUR CURRENT TINY STEP</span>
-                <h2>{stepIndex < 0 ? "You finished every tiny step!" : activeTask.steps[stepIndex]}</h2>
+                <h2>{stepIndex >= 0 ? activeTask.steps[stepIndex] : activeTask.steps.length ? "You finished every tiny step!" : "No tiny steps yet."}</h2>
                 <p>{stepIndex < 0 ? "You can mark the task done, or take a little break." : "That’s enough to begin. One small thing at a time."}</p>
                 <div className="step-progress"><span><i style={{ width: `${activeTask.steps.length ? activeTask.done.length / activeTask.steps.length * 100 : 100}%` }} /></span><small>{activeTask.done.length} of {activeTask.steps.length} tiny steps</small></div>
               </div>
@@ -629,6 +675,11 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
               <label>Time needed (minutes)<input aria-label="Time needed in minutes" type="number" min="1" value={draftMinutes} onChange={(event) => setDraftMinutes(event.target.value)} /></label>
               <label>Real deadline (optional)<input aria-label="Real deadline" type="datetime-local" value={draftDeadline} onChange={(event) => setDraftDeadline(event.target.value)} /></label>
               <button className="primary-button" type="submit"><Plus size={16} /> Save task</button>
+              <div className="manual-offer">
+                <span>We break your big tasks automatically, want to break them manually?</span>
+                <button type="button" aria-pressed={draftManual} onClick={() => setDraftManual((value) => !value)}>{draftManual ? "Use automatic steps" : "Yes"}</button>
+                {draftManual && <textarea aria-label="Your own steps, one per line" placeholder="One tiny step per line" rows={4} value={draftSteps} onChange={(event) => setDraftSteps(event.target.value)} />}
+              </div>
               <p><Heart size={13} /> Your timer is a gentle artificial deadline. No real deadline needed.</p>
             </form>}
             <div className="task-list">
@@ -638,19 +689,15 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
                 <div className="task-details">
                   <button className="task-name" onClick={() => { chooseTask(task); setView("work"); }}>{task.title}</button>
                   <div className="task-metadata"><span><Clock3 size={13} /> {task.duration} min</span><span>{task.deadline}</span><span>{task.done.length}/{task.steps.length} steps</span></div>
-                  <div className="task-steps">
-                    {task.steps.map((step, index) => {
-                      const done = task.done.includes(index);
-                      const isEditing = editing?.taskId === task.id && editing?.index === index;
-                      return <div className={`task-step-row ${done ? "step-done" : ""}`} key={`${task.id}-${index}`}>
-                        <button className="step-check" aria-label={done ? `${step} completed` : `Complete step: ${step}`} disabled={done || task.completed} onClick={() => finishStep(task, index)}>{done && <Check size={12} />}</button>
-                        {isEditing
-                          ? <input aria-label="Edit tiny step" autoFocus value={editValue} onChange={(event) => setEditValue(event.target.value)} onBlur={() => saveEdit(task.id, index)} onKeyDown={(event) => { if (event.key === "Enter") saveEdit(task.id, index); if (event.key === "Escape") setEditing(null); }} />
-                          : <button className="step-edit" disabled={task.completed} onClick={() => { setEditing({ taskId: task.id, index }); setEditValue(step); }}>{step}</button>}
-                        {!done && !task.completed && <button className="skip-step" onClick={() => skipStep(task, index)}>Skip</button>}
-                      </div>;
-                    })}
-                  </div>
+                  <TaskSteps
+                    task={task}
+                    onComplete={(index) => finishStep(task, index)}
+                    onSkip={(index) => skipStep(task, index)}
+                    onEdit={(index, title) => editStep(task, index, title)}
+                    onDelete={(index) => deleteStep(task, index)}
+                    onAdd={(title) => addStep(task, title)}
+                    onReplace={(titles) => replaceSteps(task, titles)}
+                  />
                 </div>
                 <div className="task-side">
                   <span className="deadline-chip">{task.deadline}</span>
@@ -669,6 +716,7 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
                   </div>
                   {!task.completed && <button className="choose-task" onClick={() => { chooseTask(task); setView("work"); }}>Work with Pinku <span>→</span></button>}
                   {task.completed && <span className="earned-star"><Gem size={14} /> Diamond star earned</span>}
+                  <button type="button" className="delete-task" aria-label={`Delete task ${task.title}`} onClick={() => deleteTask(task)}><Trash2 size={13} /> Delete task</button>
                 </div>
               </article>)}
             </div>

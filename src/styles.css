@@ -220,3 +220,16 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .stats-grid { grid-template-columns: 1fr; gap: 11px; }.stat-card { min-height: 170px; padding: 18px; }.stat-card > strong { margin-top: 12px; }.stats-note img { width: 58px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+
+/* Task and step management */
+.manual-offer { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 10px; color: #4a2d43; background: #ead6e1; font-size: 14px; }
+.manual-offer button, .step-actions button, .step-form button, .show-steps { padding: 6px 12px; border: 1px solid #c98aab; border-radius: 8px; color: #8b2f60; background: white; font-size: 13px; font-weight: 700; }
+.manual-offer textarea { width: 100%; padding: 10px; border: 1px solid #c98aab; border-radius: 9px; color: #57384d; background: white; font: inherit; font-size: 16px; resize: vertical; }
+.step-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px; }
+.step-actions button { padding: 3px 8px; border-color: transparent; background: transparent; }
+.step-actions button:hover { border-color: #c98aab; }
+.step-form { display: flex; gap: 8px; }
+.step-form input { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid #efdee7; border-radius: 8px; font-size: 16px; }
+.show-steps, .add-step { align-self: flex-start; }
+.add-step { display: inline-flex; align-items: center; gap: 5px; padding: 6px 0; border: 0; color: #bd5688; background: transparent; font-size: 14px; font-weight: 700; }
+.delete-task { display: inline-flex; align-items: center; gap: 5px; padding: 5px 0; border: 0; color: #a5465a; background: transparent; font-size: 14px; }

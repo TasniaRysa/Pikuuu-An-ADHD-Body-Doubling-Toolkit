@@ -1,13 +1,13 @@
 
 
-export function normalizeSteps(values) {
+export function normalizeSteps(values, { min = 3 } = {}) {
   if (!Array.isArray(values)) return null;
   const titles = values
     .map((value) => typeof value === "string" ? value : value?.title)
     .filter((value) => typeof value === "string")
     .map((value) => value.trim())
     .filter(Boolean);
-  if (titles.length < 3 || titles.length > 8 || titles.length !== values.length) return null;
+  if (titles.length < min || titles.length !== values.length) return null;
   if (titles.some((title) => title.length > 240)) return null;
   return titles.map((title) => ({ title, completed: false, completedAt: null }));
 }
@@ -97,7 +97,7 @@ Rules:
 - The example shows the style. Don't copy its content.
 ExampleTask: Clean the room.
 {"start":["Stand up","Pick up one item"],"action":["Put one item away","Wipe one small area"],"test":["Check the area is clear","Put the cloth away"]}
-For the task in the user message, return only valid JSON in that exact format, with 3 to 8 total step strings. Do not include explanations or markdown.`,
+For the task in the user message, return only valid JSON in that exact format, with at least 3 step strings and as many as the task needs. Do not include explanations or markdown.`,
             },
             {
               role: "user",

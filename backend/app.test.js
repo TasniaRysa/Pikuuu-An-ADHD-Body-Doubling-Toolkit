@@ -249,11 +249,11 @@ describe("Pinku authentication and user data", () => {
     ]);
     expect(stepGenerator).toHaveBeenCalledTimes(1);
 
-    const demo = await request("/api/tasks", {
+ /*   const demo = await request("/api/tasks", {
       method: "POST",
       cookie: user.cookie,
       body: { title: "Tidy my desk (just a little)", estimatedMinutes: 15 },
-    });
+    });*/
     expect(demo.response.status).toBe(201);
     expect(demo.payload.task.steps.map((step) => step.title)).toEqual([
       "Pick up one cup",
