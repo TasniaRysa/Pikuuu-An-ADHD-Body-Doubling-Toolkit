@@ -506,7 +506,7 @@ export function createApp({
       return res.status(400).json({ error: "The submitted data is invalid." });
     }
     if (error?.code === 11000) return res.status(409).json({ error: "A record with that value already exists." });
-    console.error("Pinku API request failed:", error?.message ?? "Unknown error");
+    console.error(error);
     return res.status(500).json({ error: "Something went wrong. Please try again." });
   });
 

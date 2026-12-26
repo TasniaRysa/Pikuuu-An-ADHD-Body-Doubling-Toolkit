@@ -1,0 +1,115 @@
+diff --git a/src/App.jsx b/src/App.jsx
+index 4687167..42fe590 100644
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -4,6 +4,7 @@ import {
+   Pause, Play, Plus, Sparkles, X,
+ } from "lucide-react";
+ import mascot from "../assets/character_polished.png";
++import PinkuFace from "./PinkuFace.jsx";
+ import TaskSteps, { toStepTitles } from "./TaskSteps.jsx";
+ import TimeSelect from "./TimeSelect.jsx";
+ import PinkuBar from "./PinkuBar.jsx";
+@@ -647,7 +648,7 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
+               <div className="stage-glow" />
+               <div className="stage-orbit" />
+               <span className="stage-star star-left">✦</span><span className="stage-star star-right">✧</span>
+-              <img src={mascot} className="hero-mascot" alt="Pinku, your body-doubling buddy" />
++              <PinkuFace className="hero-mascot" label="Pinku, your body-doubling buddy" />
+               <span className="presence-pill"><i /> HERE WITH YOU</span>
+             </div>
+             <section className="current-step">
+diff --git a/src/AuthPage.jsx b/src/AuthPage.jsx
+index 801728f..506d1e7 100644
+--- a/src/AuthPage.jsx
++++ b/src/AuthPage.jsx
+@@ -1,7 +1,7 @@
+ import { useEffect, useState } from "react";
+ import { Heart, Sparkles } from "lucide-react";
+ import { useNavigate } from "react-router-dom";
+-import mascot from "../assets/character_polished.png";
++import PinkuFace from "./PinkuFace.jsx";
+ 
+ export default function AuthPage() {
+   const navigate = useNavigate();
+@@ -60,7 +60,7 @@ export default function AuthPage() {
+           <h1>Big things begin with one tiny step.</h1>
+           <p>Pinku is your kind, no-pressure body-doubling buddy—helping you break tasks into little steps, find a soft rhythm, and celebrate every win.</p>
+         </div>
+-        <img className="landing-mascot" src={mascot} alt="Pinku, your gentle body-doubling buddy" />
++        <PinkuFace className="landing-mascot" label="Pinku, your gentle body-doubling buddy" />
+         <p className="landing-punchline">You don’t have to do it all.<br /><strong>Just begin, together.</strong></p>
+         <span className="landing-sparkle sparkle-one">✦</span>
+         <span className="landing-sparkle sparkle-two">✧</span>
+diff --git a/src/PinkuBar.jsx b/src/PinkuBar.jsx
+index 1d4d54c..f8ebec8 100644
+--- a/src/PinkuBar.jsx
++++ b/src/PinkuBar.jsx
+@@ -1,7 +1,7 @@
+ import { useEffect, useRef, useState } from "react";
+ import { createPortal } from "react-dom";
+ import { Check, CheckCheck, ChevronsRight, Pause, PictureInPicture2, Play, SkipForward } from "lucide-react";
+-import mascot from "../assets/character_polished.png";
++import PinkuFace from "./PinkuFace.jsx";
+ 
+ export const PINKU_MESSAGES = [
+   "You're doing great!",
+@@ -87,7 +87,7 @@ export default function PinkuBar({ task, stepIndex, time, running, expired, canS
+ 
+   const bar = (
+     <aside className="floating-bar" aria-label="Pinku floating bar" style={position && !popup ? { left: position.x, top: position.y, transform: "none" } : undefined} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag}>
+-      <img className="floating-bar-mascot" src={mascot} alt="" draggable="false" />
++      <PinkuFace className="floating-bar-mascot" />
+       <div className="floating-bar-text">
+         <strong title={task.title}>{task.title}</strong>
+         <span title={step}>{step}</span>
+diff --git a/src/PinkuFace.jsx b/src/PinkuFace.jsx
+new file mode 100644
+index 0000000..44b1431
+--- /dev/null
++++ b/src/PinkuFace.jsx
+@@ -0,0 +1,27 @@
++import mascot from "../assets/character_polished.png";
++
++// Pinku with eyelids drawn over the picture. All numbers are pixels of the 1544×920 image.
++export default function PinkuFace({ className = "", label }) {
++  return (
++    <svg className={`pinku-face ${className}`} viewBox="0 0 1544 920" {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}>
++      <defs>
++        <linearGradient id="pinku-skin" gradientUnits="userSpaceOnUse" x1="0" y1="415" x2="0" y2="665">
++          <stop offset="0" stopColor="#ffe7f2" />
++          <stop offset="0.5" stopColor="#fff2f7" />
++          <stop offset="1" stopColor="#ffeaf3" />
++        </linearGradient>
++      </defs>
++      <image href={mascot} width="1544" height="920" />
++      <g className="pinku-eyelids">
++        {/* cover the open eyes */}
++        <rect x="505" y="418" width="120" height="236" rx="45" fill="url(#pinku-skin)" />
++        <rect x="895" y="418" width="124" height="248" rx="45" fill="url(#pinku-skin)" />
++        {/* closed eyes and lashes */}
++        <g fill="none" stroke="#2b0c1c" strokeWidth="10" strokeLinecap="round">
++          <path d="M535 550 Q578 592 621 550 M537 553 l-26 12 M554 567 l-17 23" />
++          <path d="M908 554 Q958 600 1008 554 M1006 557 l26 12 M988 572 l17 23" />
++        </g>
++      </g>
++    </svg>
++  );
++}
+diff --git a/src/styles.css b/src/styles.css
+index e832223..724d84b 100644
+--- a/src/styles.css
++++ b/src/styles.css
+@@ -298,4 +298,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
+ .goal-edit input, .goal-add input { width: 100%; }
+ .goal-add select, .goal-edit select { padding: 7px; border: 1px solid #efdee7; border-radius: 10px; color: var(--plum); background: #fffafd; font-size: 13px; }
+ .goal-edit input.goal-total { flex: 0 0 90px; }
+-.goal-kind { flex: 0 0 auto; padding: 1px 7px; border-radius: 8px; color: var(--pink-dark); background: #f8e1ed; font-size: 11px; font-weight: 700; }
+\ No newline at end of file
++.goal-kind { flex: 0 0 auto; padding: 1px 7px; border-radius: 8px; color: var(--pink-dark); background: #f8e1ed; font-size: 11px; font-weight: 700; }
++/* Pinku breathes and blinks */
++.pinku-face { animation: pinku-breathe 4s ease-in-out infinite; }
++.pinku-eyelids { opacity: 0; animation: pinku-blink 5s infinite; }
++@keyframes pinku-breathe { 50% { scale: 1.06; } }
++@keyframes pinku-blink { 0%, 93%, 97%, 100% { opacity: 0; } 94%, 96% { opacity: 1; } }
++@media (prefers-reduced-motion: reduce) { .pinku-face, .pinku-eyelids { animation: none; } }

@@ -78,6 +78,7 @@ function GoalCard({ goal, call, onChange }) {
             <input value={answers[index] ?? ""} maxLength={1000} onChange={(event) => setAnswers(goal.questions.map((_, i) => i === index ? event.target.value : answers[i] ?? ""))} />
           </label>
         ))}
+        {goal.questions?.length > 0 && !deadline && <p className="goal-status">Pick a deadline to build your plan.</p>}
         <div className="goal-actions">
           {goal.questions?.length
             ? <button type="button" className="goal-soft" disabled={busy || !deadline} onClick={() => run(() => call(`/${goal._id}/plan`, "POST", { day: today(), deadline, answers }))}><Sparkles size={14} /> {busy ? "Working…" : "Build my plan"}</button>

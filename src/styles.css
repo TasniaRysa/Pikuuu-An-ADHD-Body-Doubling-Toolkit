@@ -299,3 +299,4 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .goal-add select, .goal-edit select { padding: 7px; border: 1px solid #efdee7; border-radius: 10px; color: var(--plum); background: #fffafd; font-size: 13px; }
 .goal-edit input.goal-total { flex: 0 0 90px; }
 .goal-kind { flex: 0 0 auto; padding: 1px 7px; border-radius: 8px; color: var(--pink-dark); background: #f8e1ed; font-size: 11px; font-weight: 700; }
+.goal-soft:disabled { opacity: .5; cursor: not-allowed; }

@@ -49,7 +49,8 @@ async function askAI(instructions, data) {
    if (!response.ok) throw new Error(`OpenRouter ${response.status}: ${await response.text()}`);
     const content = (await response.json()).choices[0].message.content;
     return JSON.parse(content.replace(/```(json)?/g, "").trim());
-  } catch {
+  } catch (error) {
+    console.error(error);
     throw new StepGenerationError("The AI couldn't do that just now. Try again or add plan items yourself.", 502);
   }
 }
