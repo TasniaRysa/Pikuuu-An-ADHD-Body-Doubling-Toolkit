@@ -36,6 +36,8 @@ describe("Pinku authenticated route", () => {
           ? jsonResponse({ tasks: [] })
           : url === "/api/rewards"
             ? jsonResponse({ rewards: [] })
+            : url === "/api/preferences"
+              ? jsonResponse({ dailyStartTimes: [], timezone: "UTC" })
             : jsonResponse({ notifications: [] }),
     )));
 

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  BarChart3, Check, CheckCircle2, Clock3, Coins, Gem, Heart, ListTodo, Star,
+  BarChart3, Bell, Check, CheckCircle2, Clock3, Coins, Gem, Heart, ListTodo, Star,
   Pause, Play, Plus, Sparkles, X,
 } from "lucide-react";
 import mascot from "../assets/character_polished.png";
@@ -81,6 +81,15 @@ const starterTasks = [
 
 const timeLabel = (seconds) => `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 
+function getTaskSelectionReason(task, tasks) {
+  const otherTasks = tasks.filter((item) => !item.completed && item.id !== task.id);
+  if (!otherTasks.length) return "only open task";
+  const samePriorityTasks = otherTasks.filter((item) => item.priorityStars === task.priorityStars);
+  if (!samePriorityTasks.length) return "priority";
+  if (samePriorityTasks.some((item) => item.deadlineOrder > task.deadlineOrder)) return "deadline";
+  return "order (added first)";
+}
+
 function App({ user, onLogout, showLoginTaskPrompt = false }) {
   const [view, setView] = useState("work");
   const [tasks, setTasks] = useState(() => user?.id ? [] : starterTasks);
@@ -96,11 +105,19 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
   const [editing, setEditing] = useState(null);
   const [editValue, setEditValue] = useState("");
   const [message, setMessage] = useState("");
+  const [reminderToast, setReminderToast] = useState("");
   const [activeSessionId, setActiveSessionId] = useState(null);
   const [dataLoading, setDataLoading] = useState(Boolean(user?.id));
   const [dataError, setDataError] = useState("");
   const [rewardLedger, setRewardLedger] = useState([]);
   const [notifications, setNotifications] = useState([]);
+  const [dailyStartTimes, setDailyStartTimes] = useState([]);
+  const [draftStartTime, setDraftStartTime] = useState("");
+  const [timezone, setTimezone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
+  const [notificationPermission, setNotificationPermission] = useState(
+    () => typeof window !== "undefined" && "Notification" in window ? window.Notification.permission : "unsupported",
+  );
+  const sentStartReminders = useRef(new Set());
 
   useEffect(() => {
     if (!user?.id) return undefined;
@@ -110,7 +127,8 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
       apiRequest("/tasks"),
       apiRequest("/rewards"),
       apiRequest("/notifications"),
-    ]).then(([taskData, rewardData, notificationData]) => {
+      apiRequest("/preferences"),
+    ]).then(([taskData, rewardData, notificationData, preferences]) => {
       if (!current) return;
       const nextTasks = taskData.tasks.map(fromApiTask);
       setTasks(nextTasks);
@@ -119,6 +137,8 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
       if (nextActive) setRemaining(nextActive.duration * 60);
       setRewardLedger(rewardData.rewards);
       setNotifications(notificationData.notifications);
+      setDailyStartTimes(preferences.dailyStartTimes);
+      if (preferences.timezone) setTimezone(preferences.timezone);
       setDataError("");
     }).catch((error) => {
       if (current) setDataError(error.message);
@@ -132,6 +152,66 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
     () => [...tasks].sort((a, b) => Number(a.completed) - Number(b.completed) || b.priorityStars - a.priorityStars || a.deadlineOrder - b.deadlineOrder || String(a.id).localeCompare(String(b.id))),
     [tasks],
   );
+  const recommendedTask = ordered.find((task) => !task.completed);
+
+  useEffect(() => {
+    if (!dailyStartTimes.length) return undefined;
+    const checkStartTimes = () => {
+      const now = new Date();
+      const time = new Intl.DateTimeFormat("en-GB", {
+        timeZone: timezone,
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).format(now);
+      const day = new Intl.DateTimeFormat("en-CA", {
+        timeZone: timezone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(now);
+      if (!dailyStartTimes.includes(time)) return;
+      const reminderKey = `${day}-${time}`;
+      if (sentStartReminders.current.has(reminderKey)) return;
+      sentStartReminders.current.add(reminderKey);
+
+      const selectionReason = recommendedTask
+        ? getTaskSelectionReason(recommendedTask, tasks)
+        : "your task list";
+      const taskName = recommendedTask?.title ?? "Pick a task to start";
+      const estimatedTime = recommendedTask ? `${recommendedTask.duration} min` : "Not set";
+      const messageText = `Your planned work time is here. Start whenever you’re ready.\nTask: ${taskName}\nSet by: ${selectionReason}\nNeeded: ${estimatedTime}`;
+      setMessage(messageText);
+      setReminderToast({ message: messageText, taskId: recommendedTask?.id ?? null });
+      if ("Notification" in window && Notification.permission === "granted") {
+        const reminder = new Notification("Your planned work time is here", {
+          body: messageText,
+          icon: mascot,
+        });
+        reminder.onclick = () => {
+          openReminder(recommendedTask?.id);
+          window.focus();
+        };
+      }
+      if (user?.id) {
+        apiRequest("/notifications", {
+          method: "POST",
+          body: {
+            type: "reminder",
+            taskId: recommendedTask?.id ?? null,
+            message: messageText,
+            scheduledAt: now.toISOString(),
+          },
+        }).then(({ notification }) => setNotifications((items) => [...items, notification]))
+          .catch((error) => setDataError(error.message));
+      }
+    };
+
+    checkStartTimes();
+    const interval = window.setInterval(checkStartTimes, 15_000);
+    return () => window.clearInterval(interval);
+  }, [dailyStartTimes, timezone, user?.id, recommendedTask?.id, tasks]);
+
   const activeTask = tasks.find((task) => task.id === activeId && !task.completed)
     ?? ordered.find((task) => !task.completed);
   const stepIndex = activeTask?.steps.findIndex((_, i) => !activeTask.done.includes(i)) ?? -1;
@@ -184,6 +264,12 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
     setActiveId(task.id);
     setRemaining(task.duration * 60);
     setRunning(false);
+  }
+
+  function openReminder(taskId) {
+    setView("work");
+    const task = tasks.find((item) => item.id === taskId && !item.completed);
+    if (task) void chooseTask(task);
   }
 
   async function finishStep(task, index, skipped = false) {
@@ -331,6 +417,41 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
     setMessage("Step skipped. No guilt, just the next little thing.");
   }
 
+  async function saveStartTimes(nextTimes) {
+    if (user?.id) {
+      try {
+        const preferences = await apiRequest("/preferences", {
+          method: "PATCH",
+          body: { dailyStartTimes: nextTimes, timezone },
+        });
+        setDailyStartTimes(preferences.dailyStartTimes);
+        setTimezone(preferences.timezone);
+        setDataError("");
+      } catch (error) {
+        setDataError(error.message);
+        return false;
+      }
+    } else {
+      setDailyStartTimes(nextTimes);
+    }
+    return true;
+  }
+
+  async function addStartTime(event) {
+    event.preventDefault();
+    if (!draftStartTime || dailyStartTimes.includes(draftStartTime) || dailyStartTimes.length >= 8) return;
+    const nextTimes = [...dailyStartTimes, draftStartTime].sort();
+    if (await saveStartTimes(nextTimes)) setDraftStartTime("");
+  }
+
+  function requestNotificationPermission() {
+    if (!("Notification" in window)) {
+      setNotificationPermission("unsupported");
+      return;
+    }
+    window.Notification.requestPermission().then(setNotificationPermission);
+  }
+
   async function startTimer(extensionMinutes = 0) {
     if (user?.id && activeTask) {
       try {
@@ -395,6 +516,12 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
 
         {dataError && <p className="api-error" role="alert">{dataError}</p>}
         {dataLoading && <p className="loading-message" role="status">Loading your Pinku space…</p>}
+        {reminderToast && <aside className="reminder-toast" role="status">
+          <Bell size={17} />
+          <span><strong>Pinku reminder</strong>{reminderToast.message}</span>
+          <button className="reminder-open" onClick={() => { openReminder(reminderToast.taskId); setReminderToast(null); }}>Start with Pinku</button>
+          <button aria-label="Dismiss reminder" onClick={() => setReminderToast("")}><X size={16} /></button>
+        </aside>}
         {!dataLoading && view === "work" && !activeTask && (
           <section className="content-view empty-work" aria-label="Work with Pinku">
             <img src={mascot} alt="Pinku, your body-doubling buddy" />
@@ -419,6 +546,15 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
             </div>
             <section className="current-step">
               <div className="step-copy">
+                <label className="current-task-picker" htmlFor="current-task">
+                  <span>WORKING ON</span>
+                  <select id="current-task" aria-label="Choose a task to work on" value={activeTask.id} onChange={(event) => {
+                    const task = tasks.find((item) => String(item.id) === event.target.value);
+                    if (task) chooseTask(task);
+                  }}>
+                    {ordered.filter((task) => !task.completed).map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}
+                  </select>
+                </label>
                 <span className="overline">YOUR CURRENT TINY STEP</span>
                 <h2>{stepIndex < 0 ? "You finished every tiny step!" : activeTask.steps[stepIndex]}</h2>
                 <p>{stepIndex < 0 ? "You can mark the task done, or take a little break." : "That’s enough to begin. One small thing at a time."}</p>
@@ -458,6 +594,27 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
               <div><span className="overline">YOUR LITTLE PLAN</span><h1>Tasks, at your pace</h1><p>Deadlines help sort things, but you’re in charge.</p></div>
               <button className="primary-button" onClick={() => setAdding((value) => !value)}><Plus size={17} /> Add a task</button>
             </div>
+            <section className="start-times-card" aria-label="Daily start times">
+              <div className="start-times-heading">
+                <div><span className="overline">YOUR DAILY RHYTHM</span><h2>When should Pinku remind you?</h2><p>Pick a daily start time, establish your work routine in a rythm</p></div>
+                {notificationPermission !== "granted" && <button className="notification-permission" type="button" disabled={notificationPermission === "denied" || notificationPermission === "unsupported"} onClick={requestNotificationPermission}>
+                  {notificationPermission === "unsupported" ? "Notifications unavailable" : notificationPermission === "denied" ? "Notifications blocked" : "Enable notifications"}
+                </button>}
+              </div>
+              <form className="start-time-form" onSubmit={addStartTime}>
+                <label htmlFor="daily-start-time">Add a daily start time</label>
+                <input id="daily-start-time" aria-label="Daily start time" type="time" value={draftStartTime} onChange={(event) => setDraftStartTime(event.target.value)} />
+                <button className="primary-button" type="submit" disabled={!draftStartTime || dailyStartTimes.includes(draftStartTime) || dailyStartTimes.length >= 8}><Plus size={15} /> Add time</button>
+              </form>
+              {dailyStartTimes.length > 0
+                ? <div className="start-time-list" aria-label="Scheduled daily reminders">{dailyStartTimes.map((time) => <div className="start-time-chip" key={time}>
+                  <Clock3 size={14} /><strong>{new Date(`2000-01-01T${time}:00`).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</strong><span>daily</span>
+                  <button type="button" aria-label={`Remove ${time} reminder`} onClick={() => saveStartTimes(dailyStartTimes.filter((item) => item !== time))}><X size={14} /></button>
+                </div>)}</div>
+                : <p className="no-start-times">No reminder times yet. Add one or more times that work for you.</p>}
+              <p className="start-times-footnote"><Heart size={13} /> Times use {timezone}. Notifications arrive only while Pinku is open; timer stays off until you start it.</p>
+              {!user?.id && <p className="start-times-footnote">Sign in to keep these reminder times with your account.</p>}
+            </section>
             {adding && <form className="add-form" onSubmit={addTask}>
               <label>What’s on your mind?<input autoFocus placeholder="Any task you want to remember…" value={draftTitle} onChange={(event) => setDraftTitle(event.target.value)} /></label>
               <label>Time needed (minutes)<input aria-label="Time needed in minutes" type="number" min="1" value={draftMinutes} onChange={(event) => setDraftMinutes(event.target.value)} /></label>

@@ -21,6 +21,8 @@ function fakeModels() {
           _id: new mongoose.Types.ObjectId(),
           coinBalance: 0,
           diamondBalance: 0,
+          dailyStartTimes: [],
+          timezone: null,
           ...fields,
         };
         users.push(user);
@@ -31,6 +33,11 @@ function fakeModels() {
       },
       async findById(id) {
         return users.find((user) => user._id.toString() === id) ?? null;
+      },
+      async findByIdAndUpdate(id, update) {
+        const user = users.find((item) => item._id.toString() === id) ?? null;
+        if (user) Object.assign(user, update.$set);
+        return user;
       },
     },
     Task: {
@@ -205,5 +212,36 @@ describe("Pinku authentication and user data", () => {
     const disconnected = await request("/api/health");
     expect(disconnected.response.status).toBe(503);
     expect(disconnected.payload.database).toBe("disconnected");
+  });
+
+  it("saves validated daily reminder times and timezone per signed-in user", async () => {
+    const firstUser = await signup("schedule@example.com");
+    const secondUser = await signup("other-schedule@example.com");
+    const saved = await request("/api/preferences", {
+      method: "PATCH",
+      cookie: firstUser.cookie,
+      body: { dailyStartTimes: ["09:00", "18:00"], timezone: "Asia/Dhaka" },
+    });
+    expect(saved.response.status).toBe(200);
+    expect(saved.payload).toEqual({ dailyStartTimes: ["09:00", "18:00"], timezone: "Asia/Dhaka" });
+
+    const loaded = await request("/api/preferences", { cookie: firstUser.cookie });
+    expect(loaded.payload).toEqual(saved.payload);
+    const isolated = await request("/api/preferences", { cookie: secondUser.cookie });
+    expect(isolated.payload.dailyStartTimes).toEqual([]);
+
+    const duplicateTime = await request("/api/preferences", {
+      method: "PATCH",
+      cookie: firstUser.cookie,
+      body: { dailyStartTimes: ["09:00", "09:00"], timezone: "Asia/Dhaka" },
+    });
+    expect(duplicateTime.response.status).toBe(400);
+
+    const invalidZone = await request("/api/preferences", {
+      method: "PATCH",
+      cookie: firstUser.cookie,
+      body: { dailyStartTimes: ["25:00"], timezone: "Not/A_Zone" },
+    });
+    expect(invalidZone.response.status).toBe(400);
   });
 });

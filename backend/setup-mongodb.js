@@ -8,6 +8,13 @@ const collections = {
       passwordHash: { bsonType: "string", minLength: 1 },
       coinBalance: { bsonType: ["int", "double"], minimum: 0 },
       diamondBalance: { bsonType: ["int", "double"], minimum: 0 },
+      dailyStartTimes: {
+        bsonType: "array",
+        maxItems: 8,
+        uniqueItems: true,
+        items: { bsonType: "string", pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+      },
+      timezone: { bsonType: ["string", "null"], maxLength: 100 },
       createdAt: { bsonType: "date" },
       updatedAt: { bsonType: "date" },
     },

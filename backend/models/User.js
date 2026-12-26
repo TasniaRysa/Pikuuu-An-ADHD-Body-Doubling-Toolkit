@@ -14,6 +14,15 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true, select: false },
     coinBalance: { type: Number, min: 0, default: 0 },
     diamondBalance: { type: Number, min: 0, default: 0 },
+    dailyStartTimes: {
+      type: [{ type: String, match: /^([01]\d|2[0-3]):[0-5]\d$/ }],
+      default: [],
+      validate: {
+        validator: (times) => times.length <= 8 && new Set(times).size === times.length,
+        message: "Daily start times must be unique, with no more than 8 times.",
+      },
+    },
+    timezone: { type: String, default: null, maxlength: 100 },
   },
   { timestamps: true },
 );

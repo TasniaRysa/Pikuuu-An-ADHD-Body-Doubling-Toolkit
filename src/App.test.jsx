@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import App from "./App.jsx";
 
 describe("Pinku navigation and work flow", () => {
@@ -68,5 +68,76 @@ describe("Pinku navigation and work flow", () => {
     expect(screen.getByRole("button", { name: /pause timer/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /pause timer/i }));
     expect(screen.getByRole("button", { name: /start my gentle timer/i })).toBeInTheDocument();
+  });
+
+  it("lets the user switch the focus task without starting the timer", async () => {
+    render(<App />);
+    await act(async () => {
+      fireEvent.change(screen.getByRole("combobox", { name: "Choose a task to work on" }), { target: { value: "2" } });
+    });
+
+    expect(screen.getByRole("heading", { name: "Pick up one cup" })).toBeInTheDocument();
+    expect(screen.getByText("15:00")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /start my gentle timer/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /pause timer/i })).not.toBeInTheDocument();
+  });
+
+  it("allows multiple daily reminder times without auto-starting the timer", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Task list" }));
+    fireEvent.change(screen.getByLabelText("Daily start time"), { target: { value: "09:00" } });
+    fireEvent.click(screen.getByRole("button", { name: /add time/i }));
+    fireEvent.change(screen.getByLabelText("Daily start time"), { target: { value: "18:00" } });
+    fireEvent.click(screen.getByRole("button", { name: /add time/i }));
+
+    expect(screen.getByText("9:00 AM")).toBeInTheDocument();
+    expect(screen.getByText("6:00 PM")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Work with Pinku" }));
+    expect(screen.getByRole("button", { name: /start my gentle timer/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /pause timer/i })).not.toBeInTheDocument();
+  });
+
+  it("shows a scheduled reminder without starting the timer", async () => {
+    const now = new Date(2025, 3, 12, 9, 0);
+    const reminderSpy = vi.fn();
+    class MockNotification {
+      static permission = "granted";
+      constructor(title, options) {
+        reminderSpy(title, options);
+      }
+    }
+    vi.useFakeTimers();
+    vi.setSystemTime(now);
+    vi.stubGlobal("Notification", MockNotification);
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Task list" }));
+    const reminderTime = new Intl.DateTimeFormat("en-GB", {
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(now);
+    fireEvent.change(screen.getByLabelText("Daily start time"), { target: { value: reminderTime } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /add time/i }));
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText("Pinku reminder")).toBeInTheDocument();
+    const reminderToast = screen.getByText("Pinku reminder").parentElement;
+    expect(reminderToast).toHaveTextContent("Your planned work time is here. Start whenever you’re ready.");
+    expect(reminderToast).toHaveTextContent("Task: Work on the project proposal");
+    expect(reminderToast).toHaveTextContent("Set by: priority");
+    expect(reminderToast).toHaveTextContent("Needed: 25 min");
+    expect(reminderSpy).toHaveBeenCalledWith(
+      "Your planned work time is here",
+      expect.objectContaining({
+        body: expect.stringContaining("Task: Work on the project proposal"),
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open body doubling" }));
+    expect(screen.getByRole("button", { name: /start my gentle timer/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /pause timer/i })).not.toBeInTheDocument();
   });
 });

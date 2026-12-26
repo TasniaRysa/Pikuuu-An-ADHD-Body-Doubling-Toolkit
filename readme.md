@@ -39,6 +39,9 @@ version.
   10-minute extension.
 - **Task list:** Add a task with an estimated duration and optional real
   deadline, choose a priority, and mark tasks complete.
+- **Daily start reminders:** Add multiple recurring start times in the task
+  list. Pinku reminds you at those times; the timer only starts when you
+  choose to start it.
 - **Progress view:** See step coins, task diamond stars, and a sample
   consistency streak.
 - **Icon-only navigation:** Switch between Work with Pinku, Task list, and
@@ -69,6 +72,12 @@ and coin/diamond rewards. Each record is scoped to the signed-in user. Passwords
 are stored as Argon2id hashes, and an HttpOnly server-side session cookie keeps
 the browser signed in. The sample streak is still illustrative; email
 verification and password reset are not implemented.
+
+Daily reminder times and the user's IANA timezone are stored with their account.
+When Pinku is open at a scheduled time, it can send a browser notification (with
+permission) and save the reminder in the notification collection. Notifications
+while the browser is closed are not supported yet; the timer is never started
+automatically by a reminder.
 
 ## Run locally
 

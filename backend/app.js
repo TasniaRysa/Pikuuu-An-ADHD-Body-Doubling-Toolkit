@@ -21,6 +21,8 @@ const publicUser = (user) => ({
   displayName: user.displayName,
   coinBalance: user.coinBalance,
   diamondBalance: user.diamondBalance,
+  dailyStartTimes: user.dailyStartTimes ?? [],
+  timezone: user.timezone ?? null,
 });
 
 const legacyPriorityForStars = (stars) => stars >= 4 ? "High" : stars <= 2 ? "Low" : "Normal";
@@ -150,6 +152,45 @@ export function createApp({
       });
     }
     return res.json({ user: publicUser(user) });
+  }));
+
+  app.get("/api/preferences", requireAuth, asyncRoute(async (req, res) => {
+    const user = await models.User.findById(req.session.userId);
+    if (!user) return res.status(404).json({ error: "User not found." });
+    return res.json({
+      dailyStartTimes: user.dailyStartTimes ?? [],
+      timezone: user.timezone ?? null,
+    });
+  }));
+
+  app.patch("/api/preferences", requireAuth, asyncRoute(async (req, res) => {
+    const { dailyStartTimes, timezone } = req.body ?? {};
+    if (
+      !Array.isArray(dailyStartTimes) ||
+      dailyStartTimes.length > 8 ||
+      dailyStartTimes.some((time) => typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) ||
+      new Set(dailyStartTimes).size !== dailyStartTimes.length
+    ) {
+      return res.status(400).json({ error: "Provide up to 8 unique daily start times in HH:mm format." });
+    }
+    if (typeof timezone !== "string" || timezone.length > 100) {
+      return res.status(400).json({ error: "Provide a valid timezone." });
+    }
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: timezone });
+    } catch {
+      return res.status(400).json({ error: "Provide a valid timezone." });
+    }
+    const user = await models.User.findByIdAndUpdate(
+      req.session.userId,
+      { $set: { dailyStartTimes, timezone } },
+      { new: true, runValidators: true },
+    );
+    if (!user) return res.status(404).json({ error: "User not found." });
+    return res.json({
+      dailyStartTimes: user.dailyStartTimes,
+      timezone: user.timezone,
+    });
   }));
 
   app.post("/api/auth/logout", asyncRoute(async (req, res) => {

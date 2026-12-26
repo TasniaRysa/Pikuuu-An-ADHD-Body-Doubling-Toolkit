@@ -26,6 +26,7 @@ describe("Pinku signed-in persistence", () => {
       if (url === "/api/tasks") return Promise.resolve(jsonResponse({ tasks: [savedTask] }));
       if (url === "/api/rewards") return Promise.resolve(jsonResponse({ rewards: [] }));
       if (url === "/api/notifications") return Promise.resolve(jsonResponse({ notifications: [] }));
+      if (url === "/api/preferences") return Promise.resolve(jsonResponse({ dailyStartTimes: [], timezone: "UTC" }));
       if (url === "/api/tasks/task-1/steps/step-1/complete") {
         return Promise.resolve(jsonResponse({
           task: { ...savedTask, steps: [{ ...savedTask.steps[0], completed: true }, savedTask.steps[1]] },

@@ -21,6 +21,8 @@ erDiagram
         string passwordHash
         int coinBalance
         int diamondBalance
+        array dailyStartTimes
+        string timezone
         date createdAt
         date updatedAt
     }
@@ -87,6 +89,14 @@ The user's balances are convenient totals; `rewards` is the auditable ledger
 of coin and diamond awards. A focus session records when a timer started, the
 estimated timer duration, and its optional end time. Deadlines and notification
 schedule/read times are optional.
+
+`users.dailyStartTimes` stores up to eight unique recurring wall-clock times in
+`HH:mm` format; `users.timezone` stores the IANA timezone used to interpret
+them. The authenticated `/api/preferences` endpoint reads and updates these
+settings. When the browser app is open at one of those times, it can show a
+browser reminder and persist an in-app notification. These reminders do not
+start a focus timer. Browser notifications require permission, and delivery
+while the site is closed is not implemented.
 
 Run `mongosh "$env:MONGODB_URI" --file backend/setup-mongodb.js` in PowerShell
 after setting `MONGODB_URI` to the connection string for your Atlas cluster.
