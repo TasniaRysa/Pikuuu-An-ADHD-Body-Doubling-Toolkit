@@ -40,9 +40,24 @@ function parseModelSteps(content) {
   const cleaned = content.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
   try {
     const parsed = JSON.parse(cleaned);
-    return normalizeSteps(Array.isArray(parsed) ? parsed : parsed?.steps);
+    const groupedSteps = ["start", "action", "test"]
+      .flatMap((section) => Array.isArray(parsed?.[section]) ? parsed[section] : []);
+    const values = Array.isArray(parsed)
+      ? parsed
+      : Array.isArray(parsed?.steps)
+        ? parsed.steps
+        : groupedSteps.length ? groupedSteps : null;
+    return normalizeSteps(values);
   } catch {
     return null;
+  }
+}
+
+export class StepGenerationError extends Error {
+  constructor(message, statusCode = 503) {
+    super(message);
+    this.name = "StepGenerationError";
+    this.statusCode = statusCode;
   }
 }
 
@@ -55,7 +70,9 @@ export function createStepGenerator({
    // const demoSteps = getDemoSteps(title);
     //if (demoSteps) return demoSteps;
 
-    if (!apiKey || !model) return "fix openrouter config";
+    if (!apiKey || !model) {
+      throw new StepGenerationError("AI step generation is not configured. Check the backend OpenRouter settings.");
+    }
 
     try {
       const response = await fetchImpl("https://openrouter.ai/api/v1/chat/completions", {
@@ -69,7 +86,18 @@ export function createStepGenerator({
           messages: [
             {
               role: "system",
-              content: "Return only valid JSON: an array of 3 to 8 ordered, task-specific, small, concrete, checkable step strings. Do not invent facts or details not stated by the task. Do not include explanations or markdown.",
+              content: `You break a task into very small steps for someone who finds starting hard.
+START: 2-3 steps that only get them moving and ready.
+ACTION: the work itself, split by area or section, one at a time.
+TEST: check each part is done, then put things away.
+Rules:
+- One physical action per step, maximum 10 words, under 2 minutes.
+- Start with a verb. No organize, plan or research.
+- Use only the task title and estimated time in the user message. Don't invent details.
+- The example shows the style. Don't copy its content.
+ExampleTask: Clean the room.
+{"start":["Stand up","Pick up one item"],"action":["Put one item away","Wipe one small area"],"test":["Check the area is clear","Put the cloth away"]}
+For the task in the user message, return only valid JSON in that exact format, with 3 to 8 total step strings. Do not include explanations or markdown.`,
             },
             {
               role: "user",
@@ -81,12 +109,21 @@ export function createStepGenerator({
           ],
         }),
       });
-      if (!response.ok) return "check error";
+      if (!response.ok) {
+        if (response.status === 429) {
+          throw new StepGenerationError("AI step generation is rate-limited. Please try again later.");
+        }
+        throw new StepGenerationError(`AI step generation is unavailable (OpenRouter returned ${response.status}). Please try again later.`);
+      }
       const payload = await response.json();
       const steps = parseModelSteps(payload?.choices?.[0]?.message?.content);
-      return steps ?? "check error";
-    } catch {
-      return "check error";
+      if (!steps) {
+        throw new StepGenerationError("AI returned invalid task steps. Please try again.", 502);
+      }
+      return steps;
+    } catch (error) {
+      if (error instanceof StepGenerationError) throw error;
+      throw new StepGenerationError("Could not reach the AI step generation service. Please try again.");
     }
   };
 }

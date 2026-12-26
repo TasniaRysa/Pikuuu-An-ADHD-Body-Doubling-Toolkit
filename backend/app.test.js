@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import mongoose from "mongoose";
 import { createApp } from "./app.js";
+import { StepGenerationError } from "./services/step-generator.js";
 
 function fakeModels() {
   const users = [];
@@ -260,6 +261,38 @@ describe("Pinku authentication and user data", () => {
       "Take a tiny stretch",
     ]);
     expect(stepGenerator).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns a clear error and does not save a task when step generation fails", async () => {
+    const user = await signup("step-error@example.com");
+    stepGenerator.mockRejectedValueOnce(
+      new StepGenerationError("AI step generation is rate-limited. Please try again later."),
+    );
+
+    const result = await request("/api/tasks", {
+      method: "POST",
+      cookie: user.cookie,
+      body: { title: "Write a short letter", estimatedMinutes: 18 },
+    });
+
+    expect(result.response.status).toBe(503);
+    expect(result.payload.error).toMatch(/rate-limited/i);
+    expect(models.tasks).toHaveLength(0);
+  });
+
+  it("rejects invalid generated step data without passing it to MongoDB", async () => {
+    const user = await signup("invalid-steps@example.com");
+    stepGenerator.mockResolvedValueOnce("check error");
+
+    const result = await request("/api/tasks", {
+      method: "POST",
+      cookie: user.cookie,
+      body: { title: "Write a short letter", estimatedMinutes: 18 },
+    });
+
+    expect(result.response.status).toBe(502);
+    expect(result.payload.error).toMatch(/invalid task steps/i);
+    expect(models.tasks).toHaveLength(0);
   });
 
   it("reports readiness only when MongoDB is connected", async () => {

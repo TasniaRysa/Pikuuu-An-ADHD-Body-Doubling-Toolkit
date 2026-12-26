@@ -10,7 +10,7 @@ import Notification from "./models/Notification.js";
 import Reward from "./models/Reward.js";
 import Task from "./models/Task.js";
 import User from "./models/User.js";
-import { createStepGenerator, normalizeSteps } from "./services/step-generator.js";
+import { createStepGenerator, normalizeSteps, StepGenerationError } from "./services/step-generator.js";
 
 const asyncRoute = (handler) => (req, res, next) => {
   Promise.resolve(handler(req, res, next)).catch(next);
@@ -223,7 +223,10 @@ export function createApp({
       savedSteps = normalizeSteps(steps);
       if (!savedSteps) return res.status(400).json({ error: "Provide 3–8 valid tiny steps." });
     } else {
-      savedSteps = await stepGenerator({ title, estimatedMinutes }) ?? "check error";
+      savedSteps = normalizeSteps(await stepGenerator({ title, estimatedMinutes }));
+      if (!savedSteps) {
+        throw new StepGenerationError("AI returned invalid task steps. Please try again.", 502);
+      }
     }
     const task = await models.Task.create({
       userId: req.session.userId,
@@ -441,6 +444,9 @@ export function createApp({
   }));
 
   app.use((error, _req, res, _next) => {
+    if (error instanceof StepGenerationError) {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
     if (error?.name === "ValidationError" || error?.name === "CastError") {
       return res.status(400).json({ error: "The submitted data is invalid." });
     }
