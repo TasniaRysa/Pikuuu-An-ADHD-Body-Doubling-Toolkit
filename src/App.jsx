@@ -131,8 +131,13 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
   const [notificationPermission, setNotificationPermission] = useState(
     () => typeof window !== "undefined" && "Notification" in window ? window.Notification.permission : "unsupported",
   );
-  const sentStartReminders = useRef(new Set());
+   const sentStartReminders = useRef(new Set());
 
+  useEffect(() => {
+    if (!showTaskPrompt) return undefined;
+    const timeout = window.setTimeout(() => setShowTaskPrompt(false), 7000);
+    return () => window.clearTimeout(timeout);
+  }, [showTaskPrompt]);
   useEffect(() => {
     if (!user?.id) return undefined;
     let current = true;
