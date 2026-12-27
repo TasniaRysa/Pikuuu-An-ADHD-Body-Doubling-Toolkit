@@ -528,7 +528,7 @@ The repository currently includes the Electron runtime entry point. Packaged ins
 
 ---
 
-## 8. Screenshots and Demonstration
+
 
 **GitHub Repository:**
 
