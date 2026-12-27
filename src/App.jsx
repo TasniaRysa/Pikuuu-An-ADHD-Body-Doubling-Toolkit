@@ -7,7 +7,7 @@ import mascot from "../assets/character_polished.png";
 import PinkuFace from "./PinkuFace.jsx";
 import TaskSteps, { toStepTitles } from "./TaskSteps.jsx";
 import TimeSelect from "./TimeSelect.jsx";
-import PinkuBar from "./PinkuBar.jsx";
+import PinkuBar, { PINKU_MESSAGES } from "./PinkuBar.jsx";
 import LongGoals from "./LongGoals.jsx";
 import FeatureTour from "./FeatureTour.jsx";
 import { flyReward, rewardOrigin } from "./rewardFlight.js";
@@ -127,6 +127,8 @@ function App({ user, onLogout }) {
   const [generatingSteps, setGeneratingSteps] = useState(false);
   const [draftSteps, setDraftSteps] = useState("");
   const [message, setMessage] = useState("");
+  const [affirmation, setAffirmation] = useState("");
+  const nextAffirmation = useRef(0);
   const [reminderToast, setReminderToast] = useState("");
   const [activeSessionId, setActiveSessionId] = useState(null);
   const [dataLoading, setDataLoading] = useState(Boolean(user?.id));
@@ -300,7 +302,19 @@ function App({ user, onLogout }) {
     if (task) void chooseTask(task);
   }
 
-  async function finishStep(task, index, skipped = false) {
+  useEffect(() => {
+    if (!affirmation) return undefined;
+    const timeout = window.setTimeout(() => setAffirmation(""), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [affirmation]);
+
+  // Words for actions taken in this window. The floating bar brings its own.
+  function affirm() {
+    setAffirmation(PINKU_MESSAGES[nextAffirmation.current % PINKU_MESSAGES.length]);
+    nextAffirmation.current += 1;
+  }
+
+  async function finishStep(task, index, skipped = false, fromBar = false) {
     if (task.done.includes(index)) return;
     const origin = rewardOrigin();
     if (user?.id && task.stepIds?.[index]) {
@@ -312,6 +326,7 @@ function App({ user, onLogout }) {
         setTasks((list) => list.map((item) => item.id === task.id ? fromApiTask(result.task) : item));
         setRewardLedger((list) => [...list, result.reward]);
         if (!skipped) flyReward("coin", origin);
+        if (!fromBar) affirm();
         setMessage(skipped ? "Step skipped. No guilt, just the next little thing." : "Tiny step done — you earned a coin!");
       } catch (error) {
         setDataError(error.message);
@@ -320,6 +335,7 @@ function App({ user, onLogout }) {
     }
     setTasks((list) => list.map((item) => item.id === task.id ? { ...item, done: [...item.done, index] } : item));
     flyReward("coin", origin);
+    if (!fromBar) affirm();
     setMessage("Tiny step done — you earned a coin!");
   }
 
@@ -334,7 +350,7 @@ function App({ user, onLogout }) {
     await closeActiveSession("completed");
   }
 
-  async function finishTask(task) {
+  async function finishTask(task, fromBar = false) {
     const origin = rewardOrigin();
     if (user?.id) {
       try {
@@ -342,6 +358,7 @@ function App({ user, onLogout }) {
         setTasks((list) => list.map((item) => item.id === task.id ? fromApiTask(result.task) : item));
         setRewardLedger((list) => [...list, ...result.rewards]);
         flyReward("diamond", origin);
+        if (!fromBar) affirm();
         await leaveFinishedTask(task);
         setMessage("Full task finished — a diamond star for you!");
       } catch (error) {
@@ -353,6 +370,7 @@ function App({ user, onLogout }) {
       ? { ...item, completed: true, done: item.steps.map((_, i) => i) }
       : item));
     flyReward("diamond", origin);
+    if (!fromBar) affirm();
     await leaveFinishedTask(task);
     setMessage("Full task finished — a diamond star for you!");
   }
@@ -551,14 +569,15 @@ function App({ user, onLogout }) {
     setMessage("Task deleted.");
   }
 
-  function skipStep(task, index) {
+  function skipStep(task, index, fromBar = false) {
     if (user?.id) {
-      void finishStep(task, index, true);
+      void finishStep(task, index, true, fromBar);
       return;
     }
     setTasks((list) => list.map((item) => item.id === task.id
       ? { ...item, done: [...new Set([...item.done, index])] }
       : item));
+    if (!fromBar) affirm();
     setMessage("Step skipped. No guilt, just the next little thing.");
   }
 
@@ -674,6 +693,15 @@ function App({ user, onLogout }) {
     void chooseTask(openTasks[(index + 1) % openTasks.length]);
   }
 
+  // Shows the body-doubling screen, bringing the app forward if it is behind other windows.
+  function openBuddy() {
+    setView("work");
+    window.scrollTo?.({ top: 0 });
+    // Electron: the main process catches this name and restores the window (electron.cjs).
+    if (navigator.userAgent.includes("Electron")) window.open("", "pinku-main");
+    else window.focus();
+  }
+
   async function completeFeatureTour() {
     await apiRequest("/auth/feature-tour/complete", { method: "POST" });
     setTourDismissed(true);
@@ -702,12 +730,14 @@ function App({ user, onLogout }) {
         running={running}
         expired={expired}
         canSkipTask={openTasks.length > 1}
-        onStepDone={() => finishStep(activeTask, stepIndex)}
-        onSkipStep={() => skipStep(activeTask, stepIndex)}
-        onTaskDone={() => finishTask(activeTask)}
+        onStepDone={() => finishStep(activeTask, stepIndex, false, true)}
+        onSkipStep={() => skipStep(activeTask, stepIndex, true)}
+        onTaskDone={() => finishTask(activeTask, true)}
+        onCheer={setAffirmation}
         onSkipTask={skipTask}
         onToggleTimer={() => running ? pauseTimer() : startTimer()}
         onExtend={() => startTimer(10)}
+        onOpenBuddy={openBuddy}
       />}
 
       {!dataLoading && user?.id && user.featureTourCompleted === false && !tourDismissed && (
@@ -721,6 +751,7 @@ function App({ user, onLogout }) {
             {user && <span className="user-greeting">Hi, {user.displayName}</span>}
             {user && <span className="notification-badge">{notifications.filter((notification) => !notification.readAt).length} reminders</span>}
             <div className="header-timer" data-tour="header-timer"><span className={`timer-indicator ${running ? "active" : ""}`} /><span>FOCUS TIMER</span><strong>{timeLabel(remaining)}</strong></div>
+            <button type="button" className="logout-button buddy-button" aria-current={view === "work" ? "page" : undefined} onClick={openBuddy}><Heart size={13} /> Body doubling</button>
             {onLogout && <button className="logout-button" onClick={onLogout}>Sign out</button>}
           </div>
         </header>
@@ -733,20 +764,12 @@ function App({ user, onLogout }) {
           <button className="reminder-open" onClick={() => { openReminder(reminderToast.taskId); setReminderToast(null); }}>Start with Pinku</button>
           <button aria-label="Dismiss reminder" onClick={() => setReminderToast("")}><X size={16} /></button>
         </aside>}
-        {!dataLoading && view === "work" && !activeTask && (
-          <section className="content-view empty-work" data-tour="work-screen" aria-label="Work with Pinku">
-            <img src={mascot} alt="Pinku, your body-doubling buddy" />
-            <h1>Ready when you are.</h1>
-            <p>Add a tiny task and Pinku will help you get started.</p>
-            <button className="primary-button" onClick={() => { setView("tasks"); setAdding(true); }}><Plus size={17} /> Add your first task</button>
-          </section>
-        )}
-        {!dataLoading && view === "work" && activeTask && (
+        {!dataLoading && view === "work" && (
           <section className="work-screen" data-tour="work-screen" aria-label="Work with Pinku">
             <header className="screen-heading">
               <span className="overline"><Sparkles size={14} /> YOUR BODY-DOUBLING BUDDY</span>
-              <h1>We can start really, really small.</h1>
-              <p>No rush. I’m right here with you.</p>
+              <h1>{activeTask ? "We can start really, really small." : "Ready when you are."}</h1>
+              <p>{activeTask ? "No rush. I’m right here with you." : "Add a tiny task and Pinku will help you get started."}</p>
             </header>
             <div className="mascot-stage">
               <div className="stage-glow" />
@@ -755,6 +778,11 @@ function App({ user, onLogout }) {
               <PinkuFace className="hero-mascot" label="Pinku, your body-doubling buddy" />
               <span className="presence-pill"><i /> HERE WITH YOU</span>
             </div>
+            {!activeTask ? (
+              <div className="work-controls">
+                <button className="primary-button" onClick={() => { setView("tasks"); setAdding(true); }}><Plus size={17} /> Add a task</button>
+              </div>
+            ) : <>
             <section className="current-step">
               <div className="step-copy">
                 <label className="current-task-picker" htmlFor="current-task">
@@ -785,6 +813,7 @@ function App({ user, onLogout }) {
               </button>
               <span>A timer is a soft nudge, not a test.</span>
             </div>
+            </>}
             {expired && (
               <div className="modal-backdrop" role="presentation">
                 <section className="extension-dialog" role="dialog" aria-modal="true" aria-labelledby="extension-title">
@@ -930,6 +959,7 @@ function App({ user, onLogout }) {
             <section className="stats-note"><img src={mascot} alt="" /><p><strong>Consistency isn’t perfection.</strong><br />Coming back is part of the practice.</p></section>
           </section>
         )}
+        {affirmation && <p className="main-affirmation" aria-live="polite">{affirmation}</p>}
         <div className="sr-only" role="status" aria-live="polite">{message}</div>
       </div>
     </main>

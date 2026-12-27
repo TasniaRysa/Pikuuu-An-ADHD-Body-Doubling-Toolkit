@@ -227,3 +227,16 @@ describe("Pinku navigation and work flow", () => {
     expect(screen.queryByRole("button", { name: /pause timer/i })).not.toBeInTheDocument();
   });
 });
+
+describe("body-doubling screen", () => {
+  it("keeps Pinku's box with no tasks, and the top bar returns to it", async () => {
+    const { container } = render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Task list" }));
+    for (const button of screen.getAllByRole("button", { name: /^Delete task/ })) {
+      await act(async () => { fireEvent.click(button); });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Body doubling" }));
+    expect(container.querySelector(".mascot-stage .pinku-face .pinku-eyelids")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Add a task" })).toBeInTheDocument();
+  });
+});

@@ -27,6 +27,11 @@ function createWindow() {
   });
 
   main.webContents.setWindowOpenHandler(({ frameName }) => {
+    if (frameName === "pinku-main") {
+      if (main.isMinimized()) main.restore();
+      main.show();
+      main.focus();
+    }
     if (frameName !== "pinku-bar") return { action: "deny" };
     const area = screen.getPrimaryDisplay().workArea;
     return {

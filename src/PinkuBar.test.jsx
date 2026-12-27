@@ -62,3 +62,29 @@ describe("floating Pinku bar", () => {
   frame.remove();
   });
 });
+
+describe("words and rewards across both windows", () => {
+  it("says something in the main window for its own buttons", async () => {
+    const { container } = render(<App />);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Done, next" })); });
+    expect(container.querySelector(".main-affirmation")).toHaveTextContent(PINKU_MESSAGES[0]);
+  });
+
+  it("pops the coin in the floating window for 1.5s", async () => {
+    vi.useFakeTimers();
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    const doc = frame.contentDocument;
+    const pip = { document: doc, addEventListener: () => {}, close: vi.fn() };
+    vi.stubGlobal("documentPictureInPicture", { requestWindow: async () => pip });
+    const { container, unmount } = render(<App />);
+    await press("Float over other apps");
+    await act(async () => { fireEvent.click(doc.querySelector('[aria-label="Step done"]')); });
+    expect(doc.querySelector(".bar-reward-pop")).not.toBeNull();
+    expect(container.querySelector(".main-affirmation")).toHaveTextContent(PINKU_MESSAGES[0]);
+    act(() => vi.advanceTimersByTime(1500));
+    expect(doc.querySelector(".bar-reward-pop")).toBeNull();
+    unmount();
+    frame.remove();
+    vi.useRealTimers();
+  });
+});

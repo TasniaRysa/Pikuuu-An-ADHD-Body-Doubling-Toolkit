@@ -2,7 +2,7 @@ import coin from "../assets/coin.png";
 import diamond from "../assets/diamond.png";
 import crest from "../assets/treasure.png";
 
-const IMAGES = { coin, diamond, crest };
+export const IMAGES = { coin, diamond, crest };
 const SIZE = 32;
 
 let lastClick = null;
@@ -23,6 +23,8 @@ export function rewardOrigin() {
 
 // Grows the reward to 32x32 where it was earned, then flies it to the rewards (Stats) tab.
 export function flyReward(type, origin = middle()) {
+  // The floating window listens for this: nothing can fly over other apps.
+  window.dispatchEvent(new CustomEvent("pinku-reward", { detail: type }));
   const target = document.querySelector("[data-reward-target]");
   if (!target || typeof target.animate !== "function") return;
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;

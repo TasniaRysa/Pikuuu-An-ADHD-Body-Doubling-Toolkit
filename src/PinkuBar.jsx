@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, CheckCheck, ChevronsRight, Pause, PictureInPicture2, Play, SkipForward } from "lucide-react";
+import { Check, CheckCheck, ChevronsRight, Pause, PictureInPicture2, Play, SkipForward, Heart } from "lucide-react";
 import PinkuFace from "./PinkuFace.jsx";
+import { IMAGES } from "./rewardFlight.js";
 
 export const PINKU_MESSAGES = [
   "You're doing great!",
@@ -18,15 +19,32 @@ export const PINKU_MESSAGES = [
 
 const MESSAGE_EVERY = 3 * 60 * 1000; // while the timer runs
 const MESSAGE_FOR = 8 * 1000;
+const REWARD_FOR = 1500;
 const isDesktop = navigator.userAgent.includes("Electron");
 
-export default function PinkuBar({ task, stepIndex, time, running, expired, canSkipTask, onStepDone, onSkipStep, onTaskDone, onSkipTask, onToggleTimer, onExtend }) {
+export default function PinkuBar({ task, stepIndex, time, running, expired, canSkipTask, onStepDone, onSkipStep, onTaskDone, onSkipTask, onToggleTimer, onExtend, onOpenBuddy, onCheer }) {
   const [message, setMessage] = useState("");
   const [position, setPosition] = useState(null); // null = default spot from the stylesheet
   const nextMessage = useRef(0);
   const drag = useRef(null);
   const [popup, setPopup] = useState(null); // separate always-on-top window
   const canPopOut = isDesktop || "documentPictureInPicture" in window;
+  const floating = useRef(null); // the popup, readable from timers
+  floating.current = popup;
+  const [reward, setReward] = useState(null);
+
+  // In the floating window a reward just pops up where it is.
+  useEffect(() => {
+    const show = (event) => { if (floating.current) setReward({ type: event.detail, id: Date.now() }); };
+    window.addEventListener("pinku-reward", show);
+    return () => window.removeEventListener("pinku-reward", show);
+  }, []);
+
+  useEffect(() => {
+    if (!reward) return undefined;
+    const timeout = window.setTimeout(() => setReward(null), REWARD_FOR);
+    return () => window.clearTimeout(timeout);
+  }, [reward]);
 
   useEffect(() => () => popup?.close(), [popup]);
 
@@ -52,8 +70,11 @@ export default function PinkuBar({ task, stepIndex, time, running, expired, canS
   const step = hasStep ? task.steps[stepIndex] : task.steps.length ? "All tiny steps done!" : "No tiny steps yet.";
 
   function cheer() {
-    setMessage(PINKU_MESSAGES[nextMessage.current % PINKU_MESSAGES.length]);
+    const next = PINKU_MESSAGES[nextMessage.current % PINKU_MESSAGES.length];
+    setMessage(next);
     nextMessage.current += 1;
+    // When the bar is in its own window, the main window says it too.
+    if (floating.current) onCheer?.(next);
   }
 
   useEffect(() => {
@@ -108,7 +129,9 @@ export default function PinkuBar({ task, stepIndex, time, running, expired, canS
           ? <button type="button" className="floating-bar-extend" onClick={onExtend}>+10 min</button>
           : <button type="button" aria-label={running ? "Pause bar timer" : "Start bar timer"} title={running ? "Pause timer" : "Start timer"} onClick={onToggleTimer}>{running ? <Pause size={16} /> : <Play size={16} />}</button>}
       </div>
+      <button type="button" aria-label="Open body doubling window" title="Go to body doubling" onClick={onOpenBuddy}><Heart size={16} /></button>
       {canPopOut && !popup && <button data-tour="float-button" type="button" aria-label="Float over other apps" title="Float over other apps" onClick={popOut}><PictureInPicture2 size={16} /></button>}
+      {popup && reward && <img key={reward.id} className="bar-reward-pop" src={IMAGES[reward.type]} alt={`You earned a ${reward.type}`} />}
       {message && <p className="floating-bar-message" role="status">{message}</p>}
     </aside>
   );
