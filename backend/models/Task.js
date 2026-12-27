@@ -30,6 +30,7 @@ const taskSchema = new mongoose.Schema(
     estimatedMinutes: { type: Number, required: true, min: 1, max: 1440 },
     steps: { type: [stepSchema], default: [] },
     stepsSource: { type: String, enum: ["ai", "manual"] },
+    fromLongGoal: { type: Boolean, default: false },
     completed: { type: Boolean, default: false },
     completedAt: { type: Date, default: null },
   },

@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Check, Plus, Trash2 } from "lucide-react";
+import LongGoalBreakdown from "./LongGoalBreakdown.jsx";
 
 const PREVIEW_COUNT = 3;
 
 export const toStepTitles = (text) => text.split("\n").map((line) => line.trim()).filter(Boolean);
 
-export default function TaskSteps({ task, onComplete, onSkip, onEdit, onDelete, onAdd, onReplace, onDeleteTask }) {
+export default function TaskSteps({ task, onComplete, onSkip, onEdit, onDelete, onAdd, onReplace, onDeleteTask, onPreview }) {
   const [showAll, setShowAll] = useState(false);
   const [editing, setEditing] = useState(null);
   const [editValue, setEditValue] = useState("");
@@ -48,6 +49,7 @@ export default function TaskSteps({ task, onComplete, onSkip, onEdit, onDelete, 
 
   return (
     <div className="task-steps">
+      <LongGoalBreakdown task={task} onPreview={onPreview} onSave={(_, titles) => onReplace(titles)} />
       {!task.completed && task.stepsSource !== "manual" && <div className="manual-offer">
         <span>{madeBy} Want to break the task down manually?</span>
         <button type="button" aria-label={`Break down ${task.title} manually`} aria-expanded={manual} onClick={() => setManual((value) => !value)}>{manual ? "Cancel" : "Yes"}</button>

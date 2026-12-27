@@ -6,6 +6,7 @@ import {
 import mascot from "../assets/character_polished.png";
 import PinkuFace from "./PinkuFace.jsx";
 import TaskSteps, { toStepTitles } from "./TaskSteps.jsx";
+import LongGoalBreakdown from "./LongGoalBreakdown.jsx";
 import TimeSelect from "./TimeSelect.jsx";
 import PinkuBar, { PINKU_MESSAGES } from "./PinkuBar.jsx";
 import LongGoals from "./LongGoals.jsx";
@@ -43,6 +44,7 @@ function fromApiTask(task) {
     stepIds: task.steps.map((step) => step._id),
     steps: task.steps.map((step) => step.title),
     stepsSource: task.stepsSource,
+    fromLongGoal: task.fromLongGoal,
     done: task.steps.flatMap((step, index) => step.completed ? [index] : []),
     completed: task.completed,
   };
@@ -569,6 +571,14 @@ function App({ user, onLogout }) {
     setMessage("Task deleted.");
   }
 
+  async function previewSteps(task) {
+    const { steps } = await apiRequest("/tasks/preview-steps", {
+      method: "POST",
+      body: { title: task.title, estimatedMinutes: task.duration },
+    });
+    return steps.map((step) => step.title);
+  }
+
   function skipStep(task, index, fromBar = false) {
     if (user?.id) {
       void finishStep(task, index, true, fromBar);
@@ -806,6 +816,7 @@ function App({ user, onLogout }) {
                 <small><Coins size={13} /> {stepIndex < 0 ? "Diamond star on task finish" : "You’ll earn a coin"}</small>
               </div>
             </section>
+            <LongGoalBreakdown key={activeTask.id} task={activeTask} onPreview={previewSteps} onSave={replaceSteps} />
             <div className="work-controls">
               <button className="primary-button timer-button" onClick={() => running ? pauseTimer() : startTimer()}>
                 {running ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
@@ -921,6 +932,7 @@ function App({ user, onLogout }) {
                     onDelete={(index) => deleteStep(task, index)}
                     onAdd={(title) => addStep(task, title)}
                     onReplace={(titles) => replaceSteps(task, titles)}
+                    onPreview={previewSteps}
                      onDeleteTask={() => deleteTask(task)}
                   />
                 </div>

@@ -141,7 +141,7 @@ export default function LongGoals({ visible, ready, finishedKey, call, onPlanCha
       const result = await call("/sync", "POST", { day: today() });
       setGoals(result?.goals ?? []);
       setError("");
-      if (result?.added || result?.removed || result?.rewarded) await onPlanChange();
+      if (result?.added || result?.removed || result?.tagged || result?.rewarded) await onPlanChange();
     } catch (problem) {
       setError(problem.message);
     }

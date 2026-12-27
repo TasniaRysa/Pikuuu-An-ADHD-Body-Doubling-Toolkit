@@ -172,6 +172,7 @@ export function registerLongGoals(app, { requireAuth, asyncRoute, models }) {
     const userId = req.session.userId;
     let added = 0;
     let removed = 0;
+    let tagged = 0;
     let rewarded = false;
 
     for (const found of await Goal.find({ userId, approved: true, completed: false })) {
@@ -192,6 +193,12 @@ export function registerLongGoals(app, { requireAuth, asyncRoute, models }) {
       }
 
       const goal = await Goal.findOne({ _id: found._id, userId });
+      // Tasks added before this flag existed are marked here.
+      const linked = goal.checkpoints.map((item) => item.taskId).filter(Boolean);
+      if (linked.length) {
+        const marked = await models.Task.updateMany({ _id: { $in: linked }, userId, fromLongGoal: { $ne: true } }, { $set: { fromLongGoal: true } });
+        tagged += marked?.modifiedCount ?? 0;
+      }
       const remove = async (item) => {
         const result = await models.Task.deleteOne({ _id: item.taskId, userId, completed: false });
         removed += result.deletedCount;
@@ -253,12 +260,12 @@ export function registerLongGoals(app, { requireAuth, asyncRoute, models }) {
         const daysLeft = goal.deadline ? Math.max(1, daysBetween(day, goal.deadline) + 1) : 1;
         const share = item.total ? Math.ceil((item.total - item.amount) / daysLeft) : 0;
         const title = item.title.replaceAll("{n}", String(share)).slice(0, 240);
-        const task = await models.Task.create({ userId, title, estimatedMinutes: 25, steps: [{ title }], stepsSource: "manual" });
+        const task = await models.Task.create({ userId, title, estimatedMinutes: 25, steps: [{ title }], stepsSource: "manual", fromLongGoal: true });
         await Goal.updateOne({ _id: goal._id, "checkpoints._id": item._id }, { $set: { "checkpoints.$.taskId": task._id, "checkpoints.$.taskDay": day, "checkpoints.$.taskAmount": share } });
         added += 1;
       }
     }
-    res.json({ goals: await Goal.find({ userId }), added, removed, rewarded });
+    res.json({ goals: await Goal.find({ userId }), added, removed, tagged, rewarded });
   }));
 
   app.post("/api/long-goals/:goalId/seen", requireAuth, asyncRoute(async (req, res) => {

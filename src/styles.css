@@ -500,3 +500,9 @@ p, small { font-size: var(--text-note); line-height: 1.55; }
   .current-step, .task-row, .goal-card, .stat-card, .start-times-card, .daily-task-form, .add-form { padding: 16px; }
 }
 @media (min-width: 561px) { body:not(.floating-bar-window) .floating-bar-text { width: 270px; } }
+
+/* Break down a long-term goal task */
+.goal-breakdown { font-size: var(--text-main); }
+.goal-breakdown-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.goal-breakdown p { width: 100%; margin: 0; }
+.work-screen > .goal-breakdown { max-width: 878px; margin: 14px auto 0; padding: 14px 16px; }
