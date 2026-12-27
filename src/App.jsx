@@ -9,7 +9,7 @@ import TaskSteps, { toStepTitles } from "./TaskSteps.jsx";
 import LongGoalBreakdown from "./LongGoalBreakdown.jsx";
 import TimeSelect from "./TimeSelect.jsx";
 import PinkuBar, { PINKU_MESSAGES } from "./PinkuBar.jsx";
-import LongGoals from "./LongGoals.jsx";
+import LongGoals from "./longGoals.jsx";
 import FeatureTour from "./FeatureTour.jsx";
 import { flyReward, rewardOrigin, IMAGES } from "./rewardFlight.js";
 

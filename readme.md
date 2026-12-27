@@ -1,196 +1,311 @@
-# Pinku
+# Pinku — An ADHD Body-Doubling Toolkit
 
-### A body-doubling and task-management toolkit for turning task freeze into one tiny next step.
+**Big things begin with one tiny step.**
 
-Pinku is a full-stack productivity application designed to make task initiation and completion more manageable for people with ADHD and executive dysfunction.
+Pinku is a full-stack productivity and body-doubling application designed to make task initiation and follow-through more manageable. It combines a focused workspace, an interactive companion, AI-assisted task breakdown, recurring routines, long-term goal planning, and a reward system.
 
-Instead of treating a task as one overwhelming activity, Pinku breaks it into smaller, actionable steps. It combines a focus timer, task prioritisation, AI-generated micro-steps, recurring reminders, and a reward system to help users make progress one step at a time.
+Instead of treating a task as one large activity, Pinku helps users divide it into smaller actions, focus on the next step, and track progress over time.
 
-**Pinku is a functional MERN-stack application** with a React frontend, an Express and Node.js backend, and MongoDB persistence.
-
----
-
-## Table of Contents
-
-- [Features](#features)
-- [Technology Stack](#technology-stack)
-- [Application Architecture](#application-architecture)
-- [Database Design](#database-design)
-- [Authentication and Security](#authentication-and-security)
-- [AI Integration](#ai-integration)
-- [Reward System](#reward-system)
-- [Code0 Development Workflow](#code0-development-workflow)
-- [Getting Started](#getting-started)
-- [Testing](#testing)
-- [Current Limitations](#current-limitations)
+**Repository:** https://github.com/TasniaRysa/Pikuuu-An-ADHD-Body-Doubling-Toolkit
+**Live link:** 
 
 ---
 
-## Features
+## 1. Identified Problem and Solution
 
-### 1. Personal Accounts and Authentication
-- Account registration and login.
-- Password hashing using Argon2id.
-- MongoDB-backed server-side sessions.
-- Persistent login through an HttpOnly session cookie.
-- User-specific tasks, focus sessions, notifications, and rewards.
-- Logout and session invalidation.
+### The Problem
 
-### 2. Work with Pinku
-- A dedicated workspace for focusing on one task at a time.
-- Countdown-based focus timer.
-- Start and pause controls.
-- Tiny-step focus display.
-- An optional 10-minute extension when the timer ends.
+A task can become difficult to start when it is vague, large, or consists of multiple actions. Traditional to-do lists mainly record what needs to be done, but do not necessarily help users determine where to start or how to maintain focus.
 
-### 3. Task Management
+This creates a gap between knowing that something needs to be done and actually beginning it.
+
+Long-term goals introduce another challenge: they need to be translated into realistic daily and weekly actions.
+
+### How Pinku Solves It
+
+Pinku turns task management into a guided, step-by-step workflow.
+
+- **Task decomposition:** Break large tasks into smaller, actionable steps.
+- **Body doubling:** Keep an interactive companion visible while working.
+- **Focused execution:** Use a task-linked countdown timer and focus-session tracking.
+- **Long-term planning:** Convert goals into checkpoints and recurring daily tasks.
+- **Progress tracking:** Earn coins, diamonds, and crests while reviewing completed tasks.
+- **User control:** Review, edit, or replace AI-generated steps with manual instructions.
+
+Pinku is a productivity tool, not a medical or therapeutic product.
+
+---
+
+## 2. Core Features and User Workflow
+
+### 2.1 Account Management
+
+- User registration and login.
+- Secure password hashing using Argon2id.
+- Server-side session management with MongoDB.
+- Protected application routes.
+- User-specific task, reminder, preference, and reward data.
+- First-login feature tour.
+
+### 2.2 Work with Pinku
+
+- Dedicated workspace for the currently selected task.
+- Current tiny step displayed alongside Pinku.
+- Countdown focus timer.
+- Start, pause, resume, and extend timer functionality.
+- Switch between tasks without automatically starting the timer.
+- Companion messages during focus sessions.
+
+### 2.3 Task Management
+
 - Create, edit, and delete tasks.
-- Set estimated completion time.
-- Add optional deadlines.
-- Assign task priority using a 1–5 star system.
-- Mark tasks as complete.
-- View unfinished and completed tasks.
-- Organise tasks around their next actionable steps.
+- Set estimated duration and deadlines.
+- Assign priority using a 1–5 star system.
+- View active and completed tasks.
+- Sort unfinished tasks by priority and deadline.
+- Persist tasks in MongoDB.
 
-### 4. AI-Powered Tiny Steps
-Pinku uses OpenRouter to generate small, actionable steps from a task title and estimated duration.
+### 2.4 AI-Assisted Task Breakdown
 
-The generation prompt follows three stages:
+Pinku uses OpenRouter to generate small, actionable task steps.
 
-| Stage | Purpose |
+The AI generation workflow:
+
+1. Receives the task title and estimated duration.
+2. Sends a structured prompt to the configured OpenRouter model.
+3. Requests steps grouped into three conceptual stages:
+   - Start
+   - Action
+   - Test
+4. Parses and validates the generated response.
+5. Displays a preview before saving.
+6. Allows users to edit or replace the generated steps.
+
+Users can also create their own manual breakdown without relying on AI.
+
+### 2.5 Long-Term Goal Planning
+
+- Create long-term goals with deadlines.
+- Generate clarification questions using AI.
+- Provide answers to help customise the goal plan.
+- Generate deadline-based checkpoints.
+- Support once-only, daily, and weekly checkpoints.
+- Edit checkpoint titles and recurrence types.
+- Approve plans and synchronise due items with daily tasks.
+- Track count-based and day-based goal progress.
+- Break long-goal tasks into smaller steps.
+- Receive completion rewards.
+
+### 2.6 Daily Tasks and Reminders
+
+- Create reusable daily task definitions.
+- Generate daily task occurrences.
+- Configure multiple recurring reminder times.
+- Store the user's timezone.
+- Display in-app reminders.
+- Send browser notifications when permission is granted.
+- Persist notification records in MongoDB.
+
+### 2.7 Reward Economy
+
+Pinku uses a reward system to make task progress visible.
+
+| User action | Reward |
 |---|---|
-| Start | Small actions that help the user begin |
-| Action | The actual work divided into manageable steps |
-| Test | Checking completion and putting things away |
+| Complete a tiny step | 1 coin |
+| Skip a tiny step | 1 coin |
+| Complete an entire task | 1 diamond, plus rewards for remaining unfinished steps |
+| Complete a long-term goal | 100 diamonds and the configured goal reward |
 
-Generated steps are saved with their parent task in MongoDB. Users can edit, add, or remove steps instead of being restricted to the AI-generated suggestions.
+Reward balances are stored in the user document, while the rewards collection maintains reward history.
 
-Pinku also supports manually supplied steps.
+### 2.8 Reward Animations
 
-### 5. Focus Sessions
-- Records focus sessions associated with a task.
-- Stores session start and end times.
-- Tracks session status: active, completed, or abandoned.
-- Persists session records in MongoDB.
+- Animated coin, diamond, and treasure-crest assets.
+- Reward animations travel from the action location toward the Rewards/Stats navigation area.
+- Floating companion reward pop-ups.
+- Visual feedback for completing tasks and long-term goals.
 
-### 6. Recurring Daily Start Reminders
-- Users can configure up to eight daily start times.
-- Stores the user's timezone.
-- Shows browser notifications when the application is open at a scheduled time.
-- Saves reminder notifications in the database.
-- Reminders do not automatically start a focus timer.
+### 2.9 Floating Body-Doubling Companion
 
-### 7. Gamified Progress and Rewards
-Pinku uses two reward types:
+Pinku can remain accessible in a compact floating interface while users work.
 
-- **Coins:** Earned by completing individual tiny steps.
-- **Diamonds:** Earned by completing an entire task.
+Features include:
 
-The reward history is stored separately from the user's current balances, allowing the application to maintain a record of earned rewards.
-
-### 8. Progress and Navigation
-- Dedicated Work, Task List, and Stats views.
-- A compact icon-based navigation rail.
-- Progress indicators for coins and diamonds.
-- Accessible button labels for screen readers.
+- Draggable floating task bar.
+- Current task and step visibility.
+- Timer controls.
+- Complete or skip individual steps.
+- Complete or skip tasks.
+- Companion messages.
+- Coin and diamond reward pop-ups.
+- Browser Document Picture-in-Picture support where available.
+- Electron desktop integration with an always-on-top companion window.
 
 ---
 
-## Technology Stack
+## 3. Technologies Used
 
-| Layer | Technology |
+| Category | Technologies |
 |---|---|
-| Frontend | React 18 |
-| Build tool | Vite |
-| Routing | React Router |
-| Styling | CSS |
-| Icons | Lucide React |
-| Backend | Node.js |
-| API framework | Express.js |
-| Database | MongoDB Atlas |
-| ODM | Mongoose |
-| Authentication | Express Session |
-| Session storage | connect-mongo |
-| Password security | Argon2id |
-| AI integration | OpenRouter API |
-| Security middleware | Helmet, express-rate-limit |
+| Frontend | React 18, JavaScript, React Router |
+| Development and Build | Vite |
+| UI and Styling | CSS, Lucide React, SVG |
+| Backend | Node.js, Express.js |
+| Database | MongoDB Atlas, Mongoose |
+| Authentication | express-session, connect-mongo, Argon2id |
+| AI Integration | OpenRouter Chat Completions API |
+| Security | Helmet, express-rate-limit, origin validation |
+| Desktop Integration | Electron |
+| Animation | Web Animations API, CSS animations |
 | Testing | Vitest, React Testing Library, jsdom |
+| Asset Processing | Sharp |
 
 ---
 
-## Application Architecture
+## 4. Application Architecture
 
-Pinku follows a client-server architecture. The React application communicates with an Express REST API, which handles authentication, application logic, AI requests, and database operations.
+Pinku follows a client-server architecture.
+
+The React frontend manages the user interface and interaction state. The Express backend handles authentication, validation, application logic, AI integrations, and database operations. MongoDB stores persistent user and application data.
+
+### 4.1 Architecture Diagram
 
 ```mermaid
 flowchart TD
-    U["User"] --> FE
+    USER["User"] --> FRONTEND
 
-    subgraph CLIENT["Frontend"]
-        FE["React + Vite"]
-        ROUTER["React Router"]
-        UI["Pinku Workspace<br/>Tasks · Timer · Stats"]
-        FE --> ROUTER
-        ROUTER --> UI
+    subgraph FRONTEND["Frontend — React + Vite"]
+        ROUTES["React Router"]
+        AUTH_UI["Authentication"]
+        APP["Protected Workspace"]
+        TASK_UI["Tasks and Tiny Steps"]
+        GOAL_UI["Long-Term Goals"]
+        DAILY_UI["Daily Tasks and Reminders"]
+        TIMER_UI["Focus Timer and Sessions"]
+        REWARD_UI["Rewards and Stats"]
+        FLOAT["Pinku Floating Companion"]
+        ANIMATION["Reward Flight Animation"]
+
+        ROUTES --> AUTH_UI
+        ROUTES --> APP
+        APP --> TASK_UI
+        APP --> GOAL_UI
+        APP --> DAILY_UI
+        APP --> TIMER_UI
+        APP --> REWARD_UI
+        APP --> FLOAT
+        APP --> ANIMATION
     end
 
-    UI <-->|"HTTP / JSON<br/>Session Cookie"| API
+    APP <-->|"HTTP / JSON + Session Cookie"| API
 
-    subgraph SERVER["Backend · Node.js + Express"]
+    subgraph BACKEND["Backend — Node.js + Express"]
         API["Express REST API"]
-        AUTH["Authentication<br/>Argon2id · Sessions"]
-        TASK["Task & Step Management"]
-        FOCUS["Focus Session Management"]
-        REWARD["Reward Management"]
-        REMINDER["Preferences & Notifications"]
-        AI["AI Step Generator"]
-        API --> AUTH
-        API --> TASK
-        API --> FOCUS
-        API --> REWARD
-        API --> REMINDER
-        TASK --> AI
+        MIDDLEWARE["Authentication Middleware<br/>Session · Validation · Rate Limiting"]
+        AUTH["Authentication Routes"]
+        TASKS["Task and Step Operations"]
+        DAILY["Daily Task Operations"]
+        FOCUS["Focus Session Operations"]
+        GOALS["Long-Goal Service"]
+        NOTIFICATIONS["Notification and Preferences"]
+        REWARDS["Reward and Stats Operations"]
+        STEP_AI["AI Task-Step Generator"]
+        GOAL_AI["AI Goal Planner"]
+
+        API --> MIDDLEWARE
+        MIDDLEWARE --> AUTH
+        MIDDLEWARE --> TASKS
+        MIDDLEWARE --> DAILY
+        MIDDLEWARE --> FOCUS
+        MIDDLEWARE --> GOALS
+        MIDDLEWARE --> NOTIFICATIONS
+        MIDDLEWARE --> REWARDS
+
+        TASKS --> STEP_AI
+        GOALS --> GOAL_AI
     end
 
     AUTH --> DB
-    TASK --> DB
+    TASKS --> DB
+    DAILY --> DB
     FOCUS --> DB
-    REWARD --> DB
-    REMINDER --> DB
+    GOALS --> DB
+    NOTIFICATIONS --> DB
+    REWARDS --> DB
 
-    DB[("MongoDB Atlas")]
-    AI -->|"Task title + estimated time"| OR["OpenRouter API"]
+    DB[("MongoDB Atlas<br/>Mongoose Models")]
+
+    STEP_AI <-->|"Chat Completions API"| OPENROUTER
+    GOAL_AI <-->|"Chat Completions API"| OPENROUTER
+
+    OPENROUTER["OpenRouter API"]
+
+    FLOAT -.-> ELECTRON["Electron Desktop Shell<br/>Always-on-Top Companion"]
 ```
 
-### Request Flow
+### 4.2 Application Workflow
 
-1. A user interacts with the React interface.
-2. The frontend sends an HTTP request to the Express API.
-3. Express checks the session and validates the request.
-4. The relevant backend logic executes.
-5. Mongoose reads or updates the appropriate MongoDB collection.
-6. The API returns the result to the frontend.
-7. The frontend updates the displayed application state.
+1. The user registers or logs in through the React authentication interface.
+2. Express validates the request and establishes a server-side session.
+3. The browser receives an HttpOnly session cookie.
+4. Protected routes verify the session before allowing access.
+5. The frontend loads the authenticated user's tasks, rewards, preferences, notifications, and daily tasks.
+6. User actions are processed through the corresponding Express API routes.
+7. AI-dependent operations communicate with OpenRouter through the backend.
+8. AI responses are parsed and validated before being saved.
+9. Mongoose handles database operations in MongoDB Atlas.
+10. The frontend updates the interface and triggers relevant feedback, including reward animations.
 
-During local development, Vite proxies `/api` requests to the Express server running on port `3001`.
+### 4.3 Important Frontend Modules
+
+| File | Responsibility |
+|---|---|
+| `src/main.jsx` | React entry point and routing |
+| `src/AuthPage.jsx` | Registration and login |
+| `src/ProtectedApp.jsx` | Session verification and protected access |
+| `src/App.jsx` | Main workspace, tasks, timer, navigation, reminders, rewards |
+| `src/TaskSteps.jsx` | Tiny-step editing and completion |
+| `src/LongGoalBreakdown.jsx` | Long-goal task breakdown |
+| `src/longGoals.jsx` | Long-term goal planning and checkpoints |
+| `src/PinkuBar.jsx` | Floating companion and reward pop-ups |
+| `src/PinkuFace.jsx` | Pinku mascot |
+| `src/rewardFlight.js` | Coin, diamond, and crest animations |
+| `src/styles.css` | Application styling and CSS animations |
+
+### 4.4 Important Backend Modules
+
+| File | Responsibility |
+|---|---|
+| `backend/server.js` | Environment configuration, MongoDB connection, session store, server startup |
+| `backend/app.js` | Express application, middleware, API routes, validation |
+| `backend/services/step-generator.js` | AI task-step generation and response validation |
+| `backend/long-goals.js` | Long-goal planning, checkpoints, synchronisation, and rewards |
+| `backend/models/` | Mongoose database models |
+| `backend/setup-mongodb.js` | Database validators and indexes |
 
 ---
 
-## Database Design
+## 5. Database Design
 
-Pinku uses MongoDB collections rather than relational SQL tables. Mongoose models define the document structures, validation rules, relationships, and indexes.
+Pinku uses MongoDB document collections with Mongoose schemas.
 
-### Entity Relationship Diagram
+Task steps are embedded within their parent task document. Long-term goal checkpoints are embedded within their parent goal document.
+
+### 5.1 Entity Relationship Diagram
 
 ```mermaid
 erDiagram
-    USERS ||--o{ TASKS : creates
+    USERS ||--o{ TASKS : owns
+    USERS ||--o{ DAILY_TASKS : defines
+    DAILY_TASKS ||--o{ TASKS : creates_occurrences
     USERS ||--o{ FOCUS_SESSIONS : starts
     TASKS ||--o{ FOCUS_SESSIONS : tracks
     USERS ||--o{ NOTIFICATIONS : receives
     TASKS o|--o{ NOTIFICATIONS : relates_to
     USERS ||--o{ REWARDS : earns
     TASKS o|--o{ REWARDS : generates
+    USERS ||--o{ LONG_GOALS : creates
     USERS ||--o{ LOGIN_SESSIONS : authenticates
 
     USERS {
@@ -202,22 +317,25 @@ erDiagram
         number diamondBalance
         array dailyStartTimes
         string timezone
-        date createdAt
-        date updatedAt
     }
 
     TASKS {
         ObjectId _id PK
         ObjectId userId FK
+        ObjectId dailyTaskId FK
         string title
-        string priority
         number priorityStars
         date deadline
         number estimatedMinutes
         array steps
         boolean completed
-        date createdAt
-        date updatedAt
+        date completedAt
+    }
+
+    DAILY_TASKS {
+        ObjectId _id PK
+        ObjectId userId FK
+        string title
     }
 
     FOCUS_SESSIONS {
@@ -226,7 +344,6 @@ erDiagram
         ObjectId taskId FK
         date startedAt
         date endedAt
-        number estimatedMinutes
         string status
     }
 
@@ -250,6 +367,19 @@ erDiagram
         date earnedAt
     }
 
+    LONG_GOALS {
+        ObjectId _id PK
+        ObjectId userId FK
+        string title
+        string deadline
+        array questions
+        array answers
+        array checkpoints
+        boolean approved
+        boolean completed
+        object reward
+    }
+
     LOGIN_SESSIONS {
         string _id PK
         string sessionData
@@ -257,212 +387,104 @@ erDiagram
     }
 ```
 
-### Collection Overview
+### 5.2 Collection Responsibilities
 
-| Collection | Purpose | Important fields |
-|---|---|---|
-| `users` | Account and preference information | email, displayName, passwordHash, coinBalance, diamondBalance, dailyStartTimes, timezone |
-| `tasks` | User-created tasks and their tiny steps | userId, title, priorityStars, deadline, estimatedMinutes, steps, completed |
-| `focus_sessions` | Records timer sessions | userId, taskId, startedAt, endedAt, estimatedMinutes, status |
-| `notifications` | Stores reminders and other notifications | userId, taskId, type, message, scheduledAt, readAt |
-| `rewards` | Reward transaction history | userId, taskId, type, amount, reason, earnedAt |
-| `sessions` | Server-side login session storage | session ID, session data, expiration |
-
-### Embedded Task Steps
-
-Tiny steps are stored as embedded subdocuments inside the `tasks` collection rather than as a separate collection.
-
-Each step contains:
-
-```json
-{
-  "_id": "ObjectId",
-  "title": "Open the project file",
-  "completed": false,
-  "completedAt": null
-}
-```
-
-This keeps each task and its associated steps together, making task retrieval and step updates straightforward.
-
-### Database Relationships and Constraints
-
-- Every task belongs to a user through `userId`.
-- Every focus session belongs to both a user and a task.
-- Notifications and rewards may optionally reference a task.
-- Each account has its own coin and diamond balances.
-- The rewards collection maintains the individual reward records.
-- Task priority is represented by a 1–5 star value.
-- Each user can configure up to eight unique daily reminder times.
-- MongoDB indexes support common queries involving users, task status, priority, deadlines, focus sessions, notifications, and rewards.
-
-The database setup script is available at `backend/setup-mongodb.js`. It creates collections with MongoDB JSON Schema validators and configures indexes.
-
-The detailed ERD is also available at [`docs/erd.md`](docs/erd.md).
-
----
-
-## Authentication and Security
-
-Pinku uses server-side session authentication rather than storing authentication tokens in browser local storage.
-
-The authentication flow includes:
-
-1. The user submits registration or login credentials.
-2. Passwords are hashed using Argon2id.
-3. The backend validates credentials and creates a server-side session.
-4. The session is stored in MongoDB using `connect-mongo`.
-5. The browser receives an HttpOnly session cookie.
-6. Protected API endpoints check the authenticated user's session before accessing application data.
-
-Additional security measures include:
-
-- Authentication rate limiting.
-- Session regeneration after successful login and registration.
-- User-scoped database queries.
-- Input validation and Mongoose schema validation.
-- Helmet security middleware.
-- Duplicate-account handling.
-- Centralised API error handling.
-
-Sensitive values such as the MongoDB connection string, session secret, and OpenRouter API key are configured through backend environment variables.
-
----
-
-## AI Integration
-
-Pinku uses the OpenRouter Chat Completions API to generate small steps for a task.
-
-### Input
-
-The AI service receives:
-
-- Task title.
-- Estimated duration.
-
-### Processing
-
-The system sends a structured prompt instructing the model to divide a task into three conceptual stages: Start, Action, and Test.
-
-The generated response is parsed and validated before being saved.
-
-The validation process checks that:
-
-- The response contains a valid array of steps or supported structured JSON.
-- Each step has a valid title.
-- At least three steps are returned.
-- Step titles do not exceed 240 characters.
-
-### Output
-
-The resulting steps are stored in the task's `steps` array. The `stepsSource` field distinguishes AI-generated steps from manually supplied steps.
-
-OpenRouter model availability and quotas depend on the configured provider model and account. If generation is unavailable or returns an invalid response, the API reports an appropriate error rather than silently treating the generation as successful.
-
----
-
-## Reward System
-
-Pinku uses a transactional reward mechanism to keep task progress and reward balances consistent.
-
-| User action | Reward |
+| Collection | Responsibility |
 |---|---|
-| Complete one tiny step | 1 coin |
-| Skip one tiny step | 1 coin |
-| Complete an entire task | 1 diamond, plus coins for any remaining unfinished steps |
+| `users` | Account details, password hash, reward balances, preferences, and timezone |
+| `tasks` | Tasks, priority, deadlines, completion state, and embedded steps |
+| `dailyTasks` | Reusable daily task definitions |
+| `focus_sessions` | Focus timer session records |
+| `notifications` | Reminder and timer notifications |
+| `rewards` | Coin, diamond, and crest reward history |
+| `longgoals` | Long-term goals, answers, checkpoints, and completion status |
+| `sessions` | Server-side authentication sessions managed by connect-mongo |
 
-Reward records and balance updates are performed within MongoDB transactions.
-
-This prevents the task from being marked complete while its corresponding rewards are only partially recorded.
-
-The `users` collection stores the current balances, while the `rewards` collection acts as the reward history.
-
----
-
-## Development with Code0
-
-Code0 was used as a development assistant through its VS Code extension during Pinku's development.
-
-It supported different stages of the development process, including requirements clarification, implementation, debugging, and code organisation. The development work was divided into focused activities rather than relying on a single prompt to generate the entire application.
-
-### Development Activities
-
-| Activity | How Code0 was used |
-|---|---|
-| 1. Pinku interface and workflow | Helped translate the body-doubling concept into application requirements and implement the React interface, including the workspace, task list, timer, navigation, and progress views. |
-| 2. Database design and connection | Assisted with the MongoDB data model, collection relationships, Mongoose schemas, database setup, and connection configuration. |
-| 3. Authentication and account management | Assisted with registration, login, password hashing, session management, protected routes, and user-specific data access. |
-| 4. Task management and rewards | Assisted with task creation and editing, priority handling, tiny-step management, completion logic, and coin/diamond reward updates. |
-| 5. AI-generated task steps | Assisted with integrating OpenRouter, designing the generation prompt, parsing structured responses, and validating generated steps. |
-| 6. Focus sessions and reminders | Assisted with implementing focus-session records, recurring daily start preferences, timezone handling, and notification persistence. |
-
-### Independent Verification
-
-Code0 was used as an assistant, not as a substitute for testing or understanding the application.
-
-The implementation was reviewed through code inspection, application testing, and manual workflow verification.
-
-The following end-to-end workflows were manually tested:
-
-- Creating a new account.
-- Logging out and logging back in.
-- Creating a task.
-- Editing and completing task steps.
-- Verifying coin and diamond rewards.
-- Reloading the browser and verifying that data persists.
-
-The repository also includes automated tests using Vitest and React Testing Library, covering frontend and backend behaviour.
+The detailed database documentation is available in `docs/erd.md`.
 
 ---
 
-## Getting Started
+## 6. Setup and Installation
 
 ### Requirements
 
-- Node.js 22 or newer.
-- npm.
-- A MongoDB Atlas database.
-- An OpenRouter API key and configured model for AI-generated steps.
+- Node.js 22 or newer
+- npm
+- MongoDB Atlas database or another MongoDB deployment
+- OpenRouter API key and configured model
 
-### 1. Clone the Repository
+### Step 1: Clone the Repository
 
 ```bash
 git clone https://github.com/TasniaRysa/Pikuuu-An-ADHD-Body-Doubling-Toolkit.git
+
 cd Pikuuu-An-ADHD-Body-Doubling-Toolkit
 ```
 
-### 2. Install Dependencies
+### Step 2: Install Dependencies
 
 ```bash
 npm install
 ```
 
-### 3. Configure Environment Variables
+### Step 3: Configure Environment Variables
 
 Copy `backend/.env.example` to `backend/.env`.
 
-Configure the following backend environment variables:
+Configure the following:
 
 ```env
-MONGODB_URI=your_mongodb_atlas_connection_string
-SESSION_SECRET=your_long_random_secret
+MONGODB_URI=your_mongodb_connection_string
+
+SESSION_SECRET=your_random_secret_at_least_32_characters
+
+APP_ORIGIN=http://localhost:5173
+
+PORT=3001
+
 OPENROUTER_API_KEY=your_openrouter_api_key
-OPENROUTER_MODEL=your_openrouter_model
+
+OPENROUTER_MODEL=your_openrouter_model_slug
 ```
 
-Use a private session secret of at least 32 characters.
+**Important:**
 
-Do not commit the `.env` file or expose backend credentials in frontend code.
+- Keep API credentials in the backend environment.
+- Never expose the OpenRouter key in frontend code.
+- Do not commit your `.env` file.
+- Use a private session secret of at least 32 characters.
 
-### 4. Start the Backend
+AI-dependent features require a configured OpenRouter key and model.
+
+### Step 4: Optional MongoDB Setup
+
+After configuring `MONGODB_URI`, run:
+
+```powershell
+mongosh "$env:MONGODB_URI" --file backend/setup-mongodb.js
+```
+
+This prepares the database collections, validators, and indexes.
+
+---
+
+## 7. Running the Application
+
+### Start the Backend
+
+Open a terminal:
 
 ```bash
 npm run dev:api
 ```
 
-The Express API runs on port `3001`.
+The Express backend runs on:
 
-### 5. Start the Frontend
+```text
+http://localhost:3001
+```
+
+### Start the Frontend
 
 Open another terminal:
 
@@ -476,33 +498,137 @@ Vite normally serves the frontend at:
 http://localhost:5173
 ```
 
-Create an account to access the authenticated Pinku workspace.
+The Vite development server proxies `/api` requests to the Express backend.
 
-### 6. Check Database Connectivity
+Create an account or log in to access the Pinku workspace.
 
-Open:
+### Check Backend Health
+
+Visit:
 
 ```text
 http://localhost:3001/api/health
 ```
 
-A successful response should indicate that the API is ready and MongoDB is connected.
+A successful response indicates that the API is ready and MongoDB is connected.
 
-### 7. Optional: Configure MongoDB Collections
+### Optional: Run the Electron Desktop Shell
 
-From PowerShell, after configuring `MONGODB_URI`:
+With the frontend and backend running:
 
-```powershell
-mongosh "$env:MONGODB_URI" --file backend/setup-mongodb.js
+```bash
+npm run desktop
 ```
 
-This script creates or updates the collections, validators, and indexes.
+The Electron shell loads the local application and provides a separate always-on-top Pinku companion window.
+
+The repository currently includes the Electron runtime entry point. Packaged installers and an automated release pipeline are not configured in the package scripts.
 
 ---
 
-## Testing
+## 8. Screenshots and Demonstration
 
-Run the automated test suite:
+**GitHub Repository:**
+
+https://github.com/TasniaRysa/Pikuuu-An-ADHD-Body-Doubling-Toolkit
+
+Screenshots and a hosted application demonstration can be added here.
+
+Recommended screenshots:
+
+1. Sign-up and login interface.
+2. Work with Pinku workspace.
+3. Task list and tiny-step breakdown.
+4. AI-generated task preview.
+5. Long-term goal planning.
+6. Floating companion and reward animation.
+7. Stats and rewards view.
+
+A short demonstration video should ideally show:
+
+- Creating an account.
+- Creating a task.
+- Generating or manually adding tiny steps.
+- Starting a focus session.
+- Completing a tiny step.
+- Receiving a coin or diamond animation.
+- Creating a long-term goal.
+- Reloading the application and verifying persistence.
+
+---
+
+## 9. AI Development Experience — Code0
+
+Code0 was used as an implementation assistant through its VS Code extension during Pinku's development.
+
+It supported implementation, debugging, code organisation, and iterative improvements across the frontend and backend.
+
+**The product planning and technical direction were defined by me.**
+
+I independently instructed and defined:
+
+- Product requirements and feature scope.
+- Application workflows and expected behaviour.
+- System architecture.
+- Database architecture and schema design.
+- API requirements and feature interactions.
+- Implementation priorities.
+
+Code0 implemented the instructed tasks based on those specifications. It did not independently originate the product plan, architecture, or database design.
+
+### Selected Code0 Development Tasks
+
+| Task | How Code0 Was Used |
+|---|---|
+| 1. Pinku Workspace and Navigation | Implemented the specified body-doubling workspace, task list, navigation, timer, and progress views. |
+| 2. Database Architecture and Connection | Implemented the instructed MongoDB schemas, Mongoose models, indexes, database setup, and connection logic based on my database design. |
+| 3. Authentication and Protected Routes | Implemented registration, login, password hashing, server-side sessions, protected routes, and user-specific data access. |
+| 4. AI Task Breakdown | Implemented OpenRouter integration, structured generation prompts, response parsing, validation, and error handling according to the defined workflow. |
+| 5. Long-Term Goals and Reward System | Implemented goal planning, checkpoint workflows, daily task synchronisation, reward records, and reward animation components. |
+
+The repository includes Code0 development task records in:
+
+```text
+.code0/tasks/
+```
+
+Code0 was used as a development assistant, not as a replacement for technical planning, testing, or verification.
+
+---
+
+## 10. Testing and Debugging
+
+Pinku underwent repeated manual testing and automated testing throughout development.
+
+All implemented features were manually exercised approximately **5–10 times per feature or workflow**, with UI improvements, backend corrections, and debugging iterations performed during development.
+
+API responses and application behaviour were also validated through automated test cases and `npm test`.
+
+### 10.1 Testing Summary
+
+| Feature | Testing Scope | Result |
+|---|---|---|
+| Authentication | Registration, login, logout, invalid credentials, sessions, protected routes | **Passed** |
+| Feature Tour | First-login display, navigation, and completion persistence | **Passed** |
+| Task Management | Create, edit, delete, prioritise, sort, and persist tasks | **Passed** |
+| Tiny Steps | Preview, add, edit, delete, replace, skip, complete, preserve completed steps | **Passed** |
+| AI Task Breakdown | Valid JSON, structured steps, malformed output, missing API configuration, network errors, rate limits | **Passed** |
+| Focus Timer | Start, pause, resume, extend, task switching, session handling | **Passed** |
+| Daily Tasks | Create reusable tasks, generate daily occurrences, remove definitions | **Passed** |
+| Reminders | Multiple reminder times, timezone handling, notification persistence | **Passed** |
+| Long-Term Goals | AI planning, checkpoint management, progress tracking, completion rewards | **Passed** |
+| Reward Economy | Coin, diamond, and crest reward calculations and records | **Passed** |
+| Reward Animations | Coin/diamond/crest flight animations and floating reward feedback | **Passed** |
+| Statistics | Weekly task completion and reward data | **Passed** |
+| Floating Companion | Floating controls, timer actions, reward pop-ups, return-to-app behaviour | **Passed** |
+| API Validation | Request validation, success/error responses, user scoping, AI response validation | **Passed** |
+| Data Persistence | Login, task creation, editing, completion, reward verification, browser reload | **Passed** |
+
+### 10.2 Automated Test Suite
+
+The project uses Vitest and React Testing Library.
+
+Run the tests:
 
 ```bash
 npm test
@@ -514,61 +640,99 @@ Build the frontend:
 npm run build
 ```
 
-The production frontend bundle is generated in the `dist/` directory.
+Important test files include:
 
-### Manual End-to-End Verification
+```text
+src/App.test.jsx
+src/App.persistence.test.jsx
+src/AuthPage.test.jsx
+src/ProtectedApp.test.jsx
+src/PinkuBar.test.jsx
+src/TaskSteps.test.jsx
+src/LongGoalBreakdown.test.jsx
+src/rewardFlight.test.jsx
 
-The following application workflows have also been manually tested:
+backend/app.test.js
+backend/task-steps.test.js
+backend/services/step-generator.test.js
+```
 
-| Test | Expected behaviour |
-|---|---|
-| Account registration | A new account is created and authenticated. |
-| Logout and login | The user can end a session and authenticate again. |
-| Task creation | A task is created and saved to MongoDB. |
-| Step editing and completion | Tiny steps can be modified and completed. |
-| Reward verification | Coins and diamonds update according to completion actions. |
-| Browser reload | Previously saved account and task data remain available. |
+Backend tests use isolated models and mocks where appropriate to validate API behaviour and external AI responses.
 
-The automated authentication tests use isolated test models. They do not, by themselves, establish that a live Atlas cluster is available.
-
----
-
-## Current Limitations
-
-- The consistency streak shown in the progress view is illustrative and is not persisted.
-- Task ordering is deadline-based; the displayed manual priority is not yet used for automatic scheduling.
-- Email verification and password reset are not implemented.
-- Browser reminders require the application to be open at the scheduled time. Notifications while the browser is closed are not supported.
-- OpenRouter availability and quotas depend on the configured model and provider.
-- The compact navigation rail is part of the browser interface and does not remain open after the application is closed.
+Passing automated tests does not independently guarantee that a live MongoDB deployment or external OpenRouter service is available.
 
 ---
 
-## Project Structure
+## 11. Known Limitations
+
+### OpenRouter Free-Tier Dependency
+
+AI-driven task breakdown and long-term goal planning depend on OpenRouter and the free-tier model configured through `OPENROUTER_MODEL`.
+
+The actual model and provider selected by OpenRouter may vary in availability, performance, and usage limits.
+
+Unexpected behaviour may include:
+
+- Longer response times.
+- Rate limiting (HTTP 429).
+- Daily or other usage limits being exceeded.
+- Incomplete or malformed AI-generated responses.
+- Temporary provider or network unavailability.
+
+Pinku validates AI responses and reports generation errors instead of treating invalid responses as successful results.
+
+Users can still manually create or edit task steps and checkpoint items when AI generation is unavailable.
+
+### Other Limitations
+
+- Browser reminders are checked while the application is open.
+- Notifications require browser permission.
+- Background push notifications when the browser is closed are not implemented.
+- Email verification and password-reset workflows are not implemented.
+- The Electron desktop runtime is present, but packaged installers and automated release workflows are not configured.
+- Hosted demo and screenshot links still need to be added.
+
+---
+
+## 12. Project Structure
 
 ```text
 Pikuuu-An-ADHD-Body-Doubling-Toolkit/
 │
 ├── .code0/
-│   └── tasks/                 # Code0 development activity records
+│   └── tasks/                    # Code0 development task records
 │
-├── assets/                    # UI assets and previews
+├── assets/                       # Mascot and reward assets
 │
 ├── backend/
-│   ├── models/                # Mongoose data models
-│   ├── services/              # AI step generation and services
-│   ├── setup-mongodb.js       # Database validators and indexes
-│   ├── app.js                 # Express application and API routes
-│   └── server.js              # Backend entry point
+│   ├── models/                   # Mongoose database models
+│   ├── services/                 # AI task-step generation
+│   ├── app.js                    # Express application and REST API
+│   ├── long-goals.js             # Long-term goal logic
+│   ├── server.js                 # Backend entry point
+│   ├── setup-mongodb.js          # Database validators and indexes
+│   └── *.test.js                 # Backend tests
 │
 ├── docs/
-│   └── erd.md                 # Database ERD and documentation
+│   └── erd.md                    # Database ERD documentation
+│
+├── scripts/
+│   └── optimize-reward-assets.js # Reward asset optimisation
 │
 ├── src/
-│   ├── components/            # React components
-│   ├── App.jsx                # Main application
-│   └── ...                    # Frontend modules and tests
+│   ├── App.jsx                   # Main application workspace
+│   ├── AuthPage.jsx              # Authentication interface
+│   ├── ProtectedApp.jsx          # Protected application entry
+│   ├── PinkuBar.jsx              # Floating companion
+│   ├── PinkuFace.jsx             # Mascot component
+│   ├── TaskSteps.jsx             # Tiny-step management
+│   ├── LongGoalBreakdown.jsx     # Long-goal task breakdown
+│   ├── longGoals.jsx             # Long-term goal interface
+│   ├── rewardFlight.js            # Reward animations
+│   ├── styles.css                # Application styling
+│   └── *.test.jsx                # Frontend tests
 │
+├── electron.cjs                  # Electron desktop shell
 ├── package.json
 ├── vite.config.js
 └── readme.md
@@ -578,8 +742,20 @@ Pikuuu-An-ADHD-Body-Doubling-Toolkit/
 
 ## Project Status
 
-Pinku is a functional full-stack MERN application with account authentication, persistent task management, focus-session records, recurring reminders, reward tracking, and AI-assisted task breakdown.
+Pinku is a functional full-stack MERN application with:
 
-The project demonstrates the integration of frontend development, REST API design, database modelling, authentication, AI API integration, and application testing into one working system.
+- Account authentication.
+- Persistent task management.
+- AI-assisted task breakdown.
+- Focus sessions and timer controls.
+- Recurring daily tasks and reminders.
+- Long-term goal planning.
+- Coin, diamond, and crest reward tracking.
+- Animated reward feedback.
+- Weekly progress statistics.
+- Floating body-doubling companion.
+- Electron desktop integration.
 
-**Built with the goal of making starting a task a little easier, one tiny step at a time.**
+The project combines frontend engineering, REST API development, database modelling, authentication, AI API integration, desktop integration, and automated testing into one application.
+
+**Pinku — One tiny step at a time.**
