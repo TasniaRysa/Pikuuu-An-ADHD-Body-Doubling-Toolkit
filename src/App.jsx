@@ -813,6 +813,7 @@ function App({ user, onLogout }) {
                 {stepIndex < 0
                   ? <button className="primary-button" onClick={() => finishTask(activeTask)}><Gem size={17} /> Finish task</button>
                   : <button className="primary-button" onClick={() => finishStep(activeTask, stepIndex)}><Check size={18} /> Done, next</button>}
+                {stepIndex >= 0 && <button type="button" className="finish-early" onClick={() => finishTask(activeTask)}><Gem size={15} /> Mark task done</button>}
                 <small><Coins size={13} /> {stepIndex < 0 ? "Diamond star on task finish" : "You’ll earn a coin"}</small>
               </div>
             </section>

@@ -69,6 +69,7 @@ button { cursor: pointer; }
 .primary-button { min-height: 42px; padding: 0 16px; display: inline-flex; justify-content: center; align-items: center; gap: 8px; border: 0; border-radius: 12px; color: white; background: linear-gradient(125deg, #dc75a6, #bc417e); box-shadow: inset 0 1px #ffffff66, 0 6px 15px #bc427e30; font-size: var(--text-main); font-weight: 800; transition: transform .15s, box-shadow .15s; }
 .primary-button:hover { transform: translateY(-1px); box-shadow: inset 0 1px #ffffff66, 0 8px 18px #bc427e42; }
 .step-action .primary-button { min-width: 151px; }
+.step-action .finish-early { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 151px; min-height: 40px; border: 1px solid #c98aab; border-radius: 12px; color: #8b2f60; background: white; font-weight: 700; }
 .step-action small { display: inline-flex; align-items: center; gap: 5px; color: #b58ca2; font-size: var(--text-note); }
 .step-action small svg { color: #c97b9f; }
 .work-controls { margin-top: 21px; display: flex; align-items: center; justify-content: center; gap: 14px; }
