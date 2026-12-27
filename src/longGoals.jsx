@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { flyReward } from "./rewardFlight.js";
 
 const today = () => new Date().toLocaleDateString("en-CA"); // local YYYY-MM-DD
 
@@ -164,6 +165,11 @@ export default function LongGoals({ visible, ready, finishedKey, call, onPlanCha
   }
 
   const chest = goals.find((goal) => goal.completed && !goal.chestSeen);
+
+  // A newly finished target sends its crest to the rewards tab.
+  useEffect(() => {
+    if (chest) flyReward("crest");
+  }, [chest?._id]);
 
   return <>
     {visible && (

@@ -454,3 +454,5 @@ h5, h6 { font-size: 16px !important; }
   .floating-bar-group time { min-width: 54px; }
   .floating-bar ~ .app-content { padding-top: 190px; }
 }
+/* Rewards flying to the Stats tab */
+.flying-reward { position: fixed; top: 0; left: 0; z-index: 9999; width: 32px; height: 32px; object-fit: contain; pointer-events: none; }

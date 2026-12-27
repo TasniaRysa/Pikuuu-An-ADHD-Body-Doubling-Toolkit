@@ -10,6 +10,7 @@ import TimeSelect from "./TimeSelect.jsx";
 import PinkuBar from "./PinkuBar.jsx";
 import LongGoals from "./LongGoals.jsx";
 import FeatureTour from "./FeatureTour.jsx";
+import { flyReward, rewardOrigin } from "./rewardFlight.js";
 
 async function apiRequest(path, { method = "GET", body } = {}) {
   const response = await fetch(`/api${path}`, {
@@ -301,6 +302,7 @@ function App({ user, onLogout }) {
 
   async function finishStep(task, index, skipped = false) {
     if (task.done.includes(index)) return;
+    const origin = rewardOrigin();
     if (user?.id && task.stepIds?.[index]) {
       try {
         const result = await apiRequest(`/tasks/${task.id}/steps/${task.stepIds[index]}/complete`, {
@@ -309,6 +311,7 @@ function App({ user, onLogout }) {
         });
         setTasks((list) => list.map((item) => item.id === task.id ? fromApiTask(result.task) : item));
         setRewardLedger((list) => [...list, result.reward]);
+        if (!skipped) flyReward("coin", origin);
         setMessage(skipped ? "Step skipped. No guilt, just the next little thing." : "Tiny step done — you earned a coin!");
       } catch (error) {
         setDataError(error.message);
@@ -316,6 +319,7 @@ function App({ user, onLogout }) {
       return;
     }
     setTasks((list) => list.map((item) => item.id === task.id ? { ...item, done: [...item.done, index] } : item));
+    flyReward("coin", origin);
     setMessage("Tiny step done — you earned a coin!");
   }
 
@@ -331,11 +335,13 @@ function App({ user, onLogout }) {
   }
 
   async function finishTask(task) {
+    const origin = rewardOrigin();
     if (user?.id) {
       try {
         const result = await apiRequest(`/tasks/${task.id}/complete`, { method: "POST", body: {} });
         setTasks((list) => list.map((item) => item.id === task.id ? fromApiTask(result.task) : item));
         setRewardLedger((list) => [...list, ...result.rewards]);
+        flyReward("diamond", origin);
         await leaveFinishedTask(task);
         setMessage("Full task finished — a diamond star for you!");
       } catch (error) {
@@ -346,6 +352,7 @@ function App({ user, onLogout }) {
     setTasks((list) => list.map((item) => item.id === task.id
       ? { ...item, completed: true, done: item.steps.map((_, i) => i) }
       : item));
+    flyReward("diamond", origin);
     await leaveFinishedTask(task);
     setMessage("Full task finished — a diamond star for you!");
   }
@@ -683,7 +690,7 @@ function App({ user, onLogout }) {
           </div>
           <button data-tour="nav-daily" className={`rail-button ${view === "daily" ? "selected" : ""}`} aria-label="Daily tasks" title="Daily tasks" aria-current={view === "daily" ? "page" : undefined} onClick={() => setView("daily")}><Clock3 size={22} /></button>
           <button data-tour="nav-goals" className={`rail-button ${view === "goals" ? "selected" : ""}`} aria-label="Long-term targets" title="Long-term targets" aria-current={view === "goals" ? "page" : undefined} onClick={() => setView("goals")}><CalendarDays size={22} /></button>
-          <button className={`rail-button ${view === "stats" ? "selected" : ""}`} aria-label="Stats" title="Stats" aria-current={view === "stats" ? "page" : undefined} onClick={() => setView("stats")}><BarChart3 size={22} /></button>
+          <button data-reward-target className={`rail-button ${view === "stats" ? "selected" : ""}`} aria-label="Stats" title="Stats" aria-current={view === "stats" ? "page" : undefined} onClick={() => setView("stats")}><BarChart3 size={22} /></button>
         </div>
         <div className="rail-bottom"><span className="rail-gem"><Gem size={18} /></span></div>
       </nav>
