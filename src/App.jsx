@@ -10,7 +10,7 @@ import TimeSelect from "./TimeSelect.jsx";
 import PinkuBar, { PINKU_MESSAGES } from "./PinkuBar.jsx";
 import LongGoals from "./LongGoals.jsx";
 import FeatureTour from "./FeatureTour.jsx";
-import { flyReward, rewardOrigin } from "./rewardFlight.js";
+import { flyReward, rewardOrigin, IMAGES } from "./rewardFlight.js";
 
 async function apiRequest(path, { method = "GET", body } = {}) {
   const response = await fetch(`/api${path}`, {
@@ -952,8 +952,8 @@ function App({ user, onLogout }) {
           <section className="content-view stats-view" aria-label="Stats">
             <div className="view-heading"><div><span className="overline">YOUR LITTLE WINS</span><h1>Look at you go!</h1><p>Every step counts, even the tiny ones.</p></div><Sparkles className="stats-sparkle" size={28} /></div>
             <div className="stats-grid">
-              <article className="stat-card" data-tour="coin-card"><span className="stat-icon coin-icon"><Coins size={22} /></span><strong>{coins}</strong><h2>Tiny-step coins</h2><p>One for every little step you completed or skipped.</p></article>
-              <article className="stat-card" data-tour="diamond-card"><span className="stat-icon gem-icon"><Gem size={22} /></span><strong>{stars}</strong><h2>Diamond stars</h2><p>One for each task you finished. Look at that!</p></article>
+              <article className="stat-card" data-tour="coin-card"><span className="stat-icon coin-icon"><img src={IMAGES.coin} alt="" width={32} height={32} /></span><strong>{coins}</strong><h2>Tiny-step coins</h2><p>One for every little step you completed or skipped.</p></article>
+              <article className="stat-card" data-tour="diamond-card"><span className="stat-icon gem-icon"><img src={IMAGES.diamond} alt="" width={32} height={32} style={{ objectFit: "contain" }} /></span><strong>{stars}</strong><h2>Diamond stars</h2><p>One for each task you finished. Look at that!</p></article>
               <article className="stat-card streak-card"><span className="stat-icon heart-icon"><Heart size={22} /></span><strong>2 days</strong><h2>Gentle streak</h2><p>You showed up for yourself. That matters.</p><div className="streak-dots"><i /><i /><i /><i /><i /><i /><i /></div></article>
             </div>
             <section className="stats-note"><img src={mascot} alt="" /><p><strong>Being consistent itself is progress</strong><br />Coming back is part of the practice.</p></section>
