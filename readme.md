@@ -9,6 +9,7 @@ Instead of treating a task as one large activity, Pinku helps users divide it in
 **Repository:** https://github.com/TasniaRysa/Pikuuu-An-ADHD-Body-Doubling-Toolkit
 **Live link:** https://piku-finall.vercel.app/
 **Demonstration video:** https://drive.google.com/file/d/1nEu3WX3g--mSOLWlQWf6_v0fSMvtMpFF/view
+**Desktop Release (Recommended to use):** https://github.com/TasniaRysa/Pikuuu-An-ADHD-Body-Doubling-Toolkit/releases/tag/v1.0.0.0
 
 ---
 
