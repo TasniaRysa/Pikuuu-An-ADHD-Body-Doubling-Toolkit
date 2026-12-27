@@ -27,6 +27,14 @@ function Chest() {
 const KINDS = { once: "Once", daily: "Daily", weekly: "Weekly" };
 const toItem = ({ _id, title, kind, total, from, to }) => ({ _id, title, kind, total, from, to });
 
+// Today's share of a counted item, worked out the same way as the server does it.
+function todaysShare(item, deadline) {
+  if (item.taskId && item.taskDay === today()) return item.taskAmount;
+  if (!item.total || !deadline || deadline < today()) return "…";
+  const daysLeft = Math.round((Date.parse(deadline) - Date.parse(today())) / 86400000) + 1;
+  return Math.ceil((item.total - (item.amount ?? 0)) / daysLeft);
+}
+
 function KindSelect({ value, onChange, label }) {
   return (
     <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
@@ -93,7 +101,7 @@ function GoalCard({ goal, call, onChange }) {
             <li key={item._id} className={item.completed ? "is-done" : ""}>
               {item.completed && <Check size={14} />}
               <span className="goal-kind">{KINDS[item.kind]}</span>
-              {item.title.replaceAll("{n}", "…")}{item.total ? ` (${item.amount}/${item.total})` : ""}
+              {item.title.replaceAll("{n}", item.completed ? "…" : todaysShare(item, goal.approved ? goal.deadline : deadline))}{item.total ? ` (${item.amount}/${item.total})` : ""}
             </li>
           ))}
         </ul>
