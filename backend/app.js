@@ -6,6 +6,7 @@ import session from "express-session";
 import helmet from "helmet";
 import mongoose from "mongoose";
 import FocusSession from "./models/FocusSession.js";
+import DailyTask from "./models/DailyTask.js";
 import Notification from "./models/Notification.js";
 import Reward from "./models/Reward.js";
 import Task from "./models/Task.js";
@@ -29,7 +30,18 @@ const publicUser = (user) => ({
 
 const legacyPriorityForStars = (stars) => stars >= 4 ? "High" : stars <= 2 ? "Low" : "Normal";
 
-const userModels = { User, Task, FocusSession, Notification, Reward };
+const userModels = { User, Task, DailyTask, FocusSession, Notification, Reward };
+
+function localDateInTimezone(timezone) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
 
 export function createApp({
   sessionSecret = process.env.SESSION_SECRET,
@@ -210,8 +222,75 @@ export function createApp({
   }));
 
   app.get("/api/tasks", requireAuth, asyncRoute(async (req, res) => {
-    const tasks = await models.Task.find({ userId: req.session.userId });
+    const user = await models.User.findById(req.session.userId);
+    if (!user) return res.status(404).json({ error: "User not found." });
+    const requestedTimezone = typeof req.query.timezone === "string" ? req.query.timezone : null;
+    const timezone = user.timezone || requestedTimezone || "UTC";
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: timezone });
+    } catch {
+      return res.status(400).json({ error: "Provide a valid timezone." });
+    }
+    const occurrenceDate = localDateInTimezone(timezone);
+    const dailyTasks = await models.DailyTask.find({ userId: req.session.userId });
+    for (const dailyTask of dailyTasks) {
+      const existing = await models.Task.findOne({
+        userId: req.session.userId,
+        dailyTaskId: dailyTask._id,
+        occurrenceDate,
+      });
+      if (existing) continue;
+      try {
+        await models.Task.create({
+          userId: req.session.userId,
+          dailyTaskId: dailyTask._id,
+          occurrenceDate,
+          title: dailyTask.title,
+          estimatedMinutes: 20,
+          steps: [],
+        });
+      } catch (error) {
+        if (error?.code !== 11000) throw error;
+      }
+    }
+    const tasks = await models.Task.find({
+      userId: req.session.userId,
+      deletedAt: null,
+      $or: [{ dailyTaskId: null }, { occurrenceDate }],
+    });
     return res.json({ tasks });
+  }));
+
+  app.get("/api/daily-tasks", requireAuth, asyncRoute(async (req, res) => {
+    const dailyTasks = await models.DailyTask.find({ userId: req.session.userId });
+    return res.json({ dailyTasks });
+  }));
+
+  app.post("/api/daily-tasks", requireAuth, asyncRoute(async (req, res) => {
+    const titles = Array.isArray(req.body?.titles)
+      ? req.body.titles.map((title) => typeof title === "string" ? title.trim() : "")
+      : [];
+    if (
+      !titles.length || titles.length > 50 ||
+      titles.some((title) => !title || title.length > 240) ||
+      new Set(titles).size !== titles.length
+    ) {
+      return res.status(400).json({ error: "Enter 1–50 unique daily task titles, each 1–240 characters." });
+    }
+    const dailyTasks = await models.DailyTask.insertMany(
+      titles.map((title) => ({ userId: req.session.userId, title })),
+    );
+    return res.status(201).json({ dailyTasks });
+  }));
+
+  app.delete("/api/daily-tasks/:dailyTaskId", requireAuth, asyncRoute(async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.dailyTaskId)) return res.status(400).json({ error: "Invalid daily task ID." });
+    const dailyTask = await models.DailyTask.findOneAndDelete({
+      _id: req.params.dailyTaskId,
+      userId: req.session.userId,
+    });
+    if (!dailyTask) return res.status(404).json({ error: "Daily task not found." });
+    return res.sendStatus(204);
   }));
 
   app.post("/api/tasks", requireAuth, asyncRoute(async (req, res) => {
@@ -268,6 +347,16 @@ export function createApp({
   app.delete("/api/tasks/:taskId", requireAuth, asyncRoute(async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.taskId)) return res.status(400).json({ error: "Invalid task ID." });
     const owned = { userId: req.session.userId };
+    const dailyTask = await models.Task.findOne({ _id: req.params.taskId, ...owned, dailyTaskId: { $ne: null } });
+    if (dailyTask) {
+      const updated = await models.Task.findOneAndUpdate(
+        { _id: req.params.taskId, ...owned },
+        { $set: { deletedAt: new Date() } },
+        { new: true },
+      );
+      if (!updated) return res.status(404).json({ error: "Task not found." });
+      return res.sendStatus(204);
+    }
     const task = await models.Task.findOneAndDelete({ _id: req.params.taskId, ...owned });
     if (!task) return res.status(404).json({ error: "Task not found." });
     // Earned rewards are kept; only records that point at the deleted task are removed.

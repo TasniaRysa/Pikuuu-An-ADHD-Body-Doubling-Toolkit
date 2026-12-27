@@ -12,6 +12,9 @@ const stepSchema = new mongoose.Schema(
 const taskSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    dailyTaskId: { type: mongoose.Schema.Types.ObjectId, ref: "DailyTask", default: null },
+    occurrenceDate: { type: String, match: /^\d{4}-\d{2}-\d{2}$/, default: null },
+    deletedAt: { type: Date, default: null },
     title: { type: String, required: true, trim: true, maxlength: 240 },
     priority: { type: String, enum: ["High", "Normal", "Low"], default: "Normal" },
     priorityStars: {
@@ -33,5 +36,9 @@ const taskSchema = new mongoose.Schema(
 );
 
 taskSchema.index({ userId: 1, completed: 1, priorityStars: -1, deadline: 1 });
+taskSchema.index(
+  { userId: 1, dailyTaskId: 1, occurrenceDate: 1 },
+  { unique: true, partialFilterExpression: { dailyTaskId: { $type: "objectId" } } },
+);
 
 export default mongoose.models.Task ?? mongoose.model("Task", taskSchema);

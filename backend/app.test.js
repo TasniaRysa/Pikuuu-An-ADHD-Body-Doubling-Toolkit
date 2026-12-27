@@ -7,10 +7,12 @@ import { StepGenerationError } from "./services/step-generator.js";
 function fakeModels() {
   const users = [];
   const tasks = [];
+  const dailyTasks = [];
 
   return {
     users,
     tasks,
+    dailyTasks,
     User: {
       async create(fields) {
         if (users.some((user) => user.email === fields.email)) {
@@ -42,18 +44,56 @@ function fakeModels() {
       },
     },
     Task: {
-      async find({ userId }) {
-        return tasks.filter((task) => task.userId.toString() === userId.toString());
+      async find(query) {
+        return tasks.filter((task) =>
+          task.userId.toString() === query.userId.toString() &&
+          (!Object.hasOwn(query, "deletedAt") || !task.deletedAt) &&
+          (!query.$or || !task.dailyTaskId || query.$or.some((filter) => filter.occurrenceDate === task.occurrenceDate)));
       },
       async create(fields) {
+        if (fields.dailyTaskId && tasks.some((task) =>
+          task.userId.toString() === fields.userId.toString() &&
+          task.dailyTaskId.toString() === fields.dailyTaskId.toString() &&
+          task.occurrenceDate === fields.occurrenceDate)) {
+          const error = new Error("Duplicate daily task occurrence");
+          error.code = 11000;
+          throw error;
+        }
         const task = { _id: new mongoose.Types.ObjectId(), ...fields };
         tasks.push(task);
         return task;
+      },
+      async findOne(query) {
+        return tasks.find((task) =>
+          (!query._id || task._id.toString() === query._id.toString()) &&
+          task.userId.toString() === query.userId.toString() &&
+          (!query.dailyTaskId || (Object.hasOwn(query.dailyTaskId, "$ne")
+            ? Boolean(task.dailyTaskId)
+            : task.dailyTaskId?.toString() === query.dailyTaskId.toString())) &&
+          (!query.occurrenceDate || task.occurrenceDate === query.occurrenceDate)) ?? null;
       },
       async findOneAndUpdate({ _id, userId }, update) {
         const task = tasks.find((item) => item._id.toString() === _id && item.userId.toString() === userId.toString()) ?? null;
         if (task) Object.assign(task, update.$set);
         return task;
+      },
+      async findOneAndDelete({ _id, userId }) {
+        const index = tasks.findIndex((item) => item._id.toString() === _id && item.userId.toString() === userId.toString());
+        return index < 0 ? null : tasks.splice(index, 1)[0];
+      },
+    },
+    DailyTask: {
+      async find({ userId }) {
+        return dailyTasks.filter((item) => item.userId.toString() === userId.toString());
+      },
+      async insertMany(records) {
+        const inserted = records.map((record) => ({ _id: new mongoose.Types.ObjectId(), ...record }));
+        dailyTasks.push(...inserted);
+        return inserted;
+      },
+      async findOneAndDelete({ _id, userId }) {
+        const index = dailyTasks.findIndex((item) => item._id.toString() === _id && item.userId.toString() === userId.toString());
+        return index < 0 ? null : dailyTasks.splice(index, 1)[0];
       },
     },
     FocusSession: {},
@@ -321,5 +361,54 @@ describe("Pinku authentication and user data", () => {
       body: { dailyStartTimes: ["25:00"], timezone: "Not/A_Zone" },
     });
     expect(invalidZone.response.status).toBe(400);
+  });
+
+  it("restores daily task APIs and creates one occurrence per local day", async () => {
+    const user = await signup("daily-tasks@example.com");
+    const otherUser = await signup("other-daily-tasks@example.com");
+    const created = await request("/api/daily-tasks", {
+      method: "POST",
+      cookie: user.cookie,
+      body: { titles: ["3 meals", "Brushing", "Shower"] },
+    });
+    expect(created.response.status).toBe(201);
+    expect(created.payload.dailyTasks.map((item) => item.title)).toEqual(["3 meals", "Brushing", "Shower"]);
+
+    const invalid = await request("/api/daily-tasks", {
+      method: "POST",
+      cookie: user.cookie,
+      body: { titles: ["Brushing", ""] },
+    });
+    expect(invalid.response.status).toBe(400);
+
+    const isolated = await request("/api/daily-tasks", { cookie: otherUser.cookie });
+    expect(isolated.payload.dailyTasks).toEqual([]);
+
+    const today = await request("/api/tasks?timezone=Asia%2FDhaka", { cookie: user.cookie });
+    expect(today.response.status).toBe(200);
+    expect(today.payload.tasks).toHaveLength(3);
+    expect(today.payload.tasks.every((task) => task.dailyTaskId && task.occurrenceDate)).toBe(true);
+    expect(stepGenerator).not.toHaveBeenCalled();
+
+    const repeatedLoad = await request("/api/tasks?timezone=Asia%2FDhaka", { cookie: user.cookie });
+    expect(repeatedLoad.payload.tasks).toHaveLength(3);
+    expect(models.tasks).toHaveLength(3);
+
+    const occurrence = today.payload.tasks.find((task) => task.title === "Brushing");
+    const dismissed = await request(`/api/tasks/${occurrence._id}`, { method: "DELETE", cookie: user.cookie });
+    expect(dismissed.response.status).toBe(204);
+    const afterDismissal = await request("/api/tasks?timezone=Asia%2FDhaka", { cookie: user.cookie });
+    expect(afterDismissal.payload.tasks.map((task) => task.title)).not.toContain("Brushing");
+    expect(models.tasks).toHaveLength(3);
+    expect(models.tasks.find((task) => task._id.toString() === occurrence._id.toString()).deletedAt).toBeInstanceOf(Date);
+
+    const definition = created.payload.dailyTasks.find((item) => item.title === "3 meals");
+    const removedDefinition = await request(`/api/daily-tasks/${definition._id}`, { method: "DELETE", cookie: user.cookie });
+    expect(removedDefinition.response.status).toBe(204);
+    const afterDefinitionRemoval = await request("/api/tasks?timezone=Asia%2FDhaka", { cookie: user.cookie });
+    expect(afterDefinitionRemoval.payload.tasks.map((task) => task.title)).toContain("3 meals");
+    models.tasks.find((task) => task.dailyTaskId.toString() === definition._id.toString()).occurrenceDate = "2000-01-01";
+    expect((await request("/api/tasks?timezone=Asia%2FDhaka", { cookie: user.cookie })).payload.tasks).toHaveLength(1);
+    expect(models.tasks).toHaveLength(3);
   });
 });
