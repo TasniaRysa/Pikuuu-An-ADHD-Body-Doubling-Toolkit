@@ -31,11 +31,13 @@ const taskSchema = new mongoose.Schema(
     steps: { type: [stepSchema], default: [] },
     stepsSource: { type: String, enum: ["ai", "manual"] },
     completed: { type: Boolean, default: false },
+    completedAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
 
 taskSchema.index({ userId: 1, completed: 1, priorityStars: -1, deadline: 1 });
+taskSchema.index({ userId: 1, completedAt: 1 });
 taskSchema.index(
   { userId: 1, dailyTaskId: 1, occurrenceDate: 1 },
   { unique: true, partialFilterExpression: { dailyTaskId: { $type: "objectId" } } },

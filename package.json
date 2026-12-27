@@ -8,7 +8,8 @@
     "dev:api": "node --watch backend/server.js",
     "desktop": "electron electron.cjs",
     "build": "vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "optimize:reward-assets": "node scripts/optimize-reward-assets.js"
   },
   "dependencies": {
     "argon2": "^0.45.3",
@@ -30,6 +31,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^45.7.0",
     "jsdom": "^29.1.1",
+    "sharp": "^0.35.6",
     "vite": "^6.0.5",
     "vitest": "^5.1.2"
   }

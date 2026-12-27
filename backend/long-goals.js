@@ -207,12 +207,13 @@ export function registerLongGoals(app, { requireAuth, asyncRoute, models }) {
         // The chest is for following the plan: everything finished, or at least half the days.
         const earned = allDone || goal.doneDays.length >= Math.ceil(days / 2) && goal.doneDays.length > 0;
         const finished = goal.checkpoints.reduce((sum, item) => sum + item.done, 0);
-        const reward = earned ? { coins: Math.max(10, finished * 10), diamonds: 5 } : { coins: 0, diamonds: 0 };
+        const reward = earned ? { coins: Math.max(10, finished * 10), diamonds: 100, crests: 1 } : { coins: 0, diamonds: 0, crests: 0 };
         const claim = await Goal.updateOne({ _id: goal._id, completed: false }, { $set: { completed: true, completedAt: new Date(), reward, chestSeen: !earned } });
         if (claim.modifiedCount && earned) {
           const reason = `Finished long-term target: ${goal.title}`.slice(0, 240);
           await models.Reward.create({ userId, type: "coin", amount: reward.coins, reason });
           await models.Reward.create({ userId, type: "diamond", amount: reward.diamonds, reason });
+          await models.Reward.create({ userId, type: "crest", amount: reward.crests, reason });
           await models.User.updateOne({ _id: userId }, { $inc: { coinBalance: reward.coins, diamondBalance: reward.diamonds } });
           rewarded = true;
         }

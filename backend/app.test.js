@@ -8,11 +8,15 @@ function fakeModels() {
   const users = [];
   const tasks = [];
   const dailyTasks = [];
+  const rewards = [];
+  const goals = [];
 
   return {
     users,
     tasks,
     dailyTasks,
+    rewards,
+    goals,
     User: {
       async create(fields) {
         if (users.some((user) => user.email === fields.email)) {
@@ -42,6 +46,13 @@ function fakeModels() {
         const user = users.find((item) => item._id.toString() === id) ?? null;
         if (user) Object.assign(user, update.$set);
         return user;
+      },
+      async updateOne({ _id }, update) {
+        const user = users.find((item) => item._id.toString() === _id.toString()) ?? null;
+        if (user && update.$inc) {
+          for (const [key, amount] of Object.entries(update.$inc)) user[key] = (user[key] ?? 0) + amount;
+        }
+        return { modifiedCount: user ? 1 : 0 };
       },
     },
     Task: {
@@ -99,7 +110,43 @@ function fakeModels() {
     },
     FocusSession: {},
     Notification: {},
-    Reward: {},
+    Reward: {
+      async create(fields) {
+        const records = (Array.isArray(fields) ? fields : [fields]).map((record) => ({
+          _id: new mongoose.Types.ObjectId(),
+          earnedAt: new Date(),
+          ...record,
+        }));
+        rewards.push(...records);
+        return Array.isArray(fields) ? records : records[0];
+      },
+    },
+    LongGoal: {
+      async create(fields) {
+        const goal = { _id: new mongoose.Types.ObjectId(), checkpoints: [], ...fields };
+        goals.push(goal);
+        return goal;
+      },
+      async find(query) {
+        return goals.filter((goal) => goal.userId.toString() === query.userId.toString()
+          && (query.approved === undefined || goal.approved === query.approved)
+          && (query.completed === undefined || goal.completed === query.completed));
+      },
+      async findOne({ _id, userId }) {
+        return goals.find((goal) => goal._id.toString() === _id.toString()
+          && goal.userId.toString() === userId.toString()) ?? null;
+      },
+      async updateOne(filter, update) {
+        const goal = goals.find((item) => item._id.toString() === filter._id.toString()
+          && (filter.completed === undefined || item.completed === filter.completed)) ?? null;
+        if (!goal) return { modifiedCount: 0 };
+        for (const [path, value] of Object.entries(update.$set ?? {})) {
+          if (path.includes(".$.")) continue;
+          goal[path] = value;
+        }
+        return { modifiedCount: 1 };
+      },
+    },
   };
 }
 
@@ -271,6 +318,71 @@ describe("Pinku authentication and user data", () => {
       body: { title: "stolen" },
     });
     expect(otherUserUpdate.response.status).toBe(404);
+  });
+
+  it("returns timezone-aware task completion counts for the last seven days", async () => {
+    const user = await signup("weekly-stats@example.com");
+    const today = new Date().toISOString().slice(0, 10);
+    const dayAt = (offset) => {
+      const date = new Date(`${today}T12:00:00.000Z`);
+      date.setUTCDate(date.getUTCDate() + offset);
+      return date;
+    };
+    models.tasks.push(
+      { userId: models.users[0]._id, completed: true, completedAt: dayAt(0) },
+      { userId: models.users[0]._id, completed: true, completedAt: dayAt(-1) },
+      { userId: models.users[0]._id, completed: true, completedAt: dayAt(-8) },
+      { userId: models.users[0]._id, completed: false, completedAt: dayAt(0) },
+      { userId: new mongoose.Types.ObjectId(), completed: true, completedAt: dayAt(0) },
+    );
+
+    const result = await request("/api/stats/weekly-tasks?timezone=UTC", { cookie: user.cookie });
+
+    expect(result.response.status).toBe(200);
+    expect(result.payload.days).toHaveLength(7);
+    expect(result.payload.days.at(-1)).toMatchObject({ day: today, count: 1 });
+    expect(result.payload.days.at(-2).count).toBe(1);
+    expect(result.payload.days.reduce((total, day) => total + day.count, 0)).toBe(2);
+    expect((await request("/api/stats/weekly-tasks?timezone=Not_A_Timezone", { cookie: user.cookie })).response.status).toBe(400);
+  });
+
+  it("awards one crest and 100 diamonds when a long-term goal is completed", async () => {
+    const user = await signup("long-goal-reward@example.com");
+    const goal = {
+      _id: new mongoose.Types.ObjectId(),
+      userId: models.users[0]._id,
+      title: "Finish my project",
+      approved: true,
+      completed: false,
+      checkpoints: [{ _id: new mongoose.Types.ObjectId(), title: "Finish", kind: "once", done: 1, completed: true, taskId: null }],
+      doneDays: [],
+      reward: {},
+    };
+    models.goals.push(goal);
+
+    const result = await request("/api/long-goals/sync", {
+      method: "POST",
+      cookie: user.cookie,
+      body: { day: new Date().toISOString().slice(0, 10) },
+    });
+
+    expect(result.response.status).toBe(200);
+    expect(result.payload.rewarded).toBe(true);
+    expect(goal.reward).toMatchObject({ coins: 10, diamonds: 100, crests: 1 });
+    expect(models.rewards.map(({ type, amount }) => ({ type, amount }))).toEqual([
+      { type: "coin", amount: 10 },
+      { type: "diamond", amount: 100 },
+      { type: "crest", amount: 1 },
+    ]);
+    expect(models.users[0]).toMatchObject({ coinBalance: 10, diamondBalance: 100 });
+
+    const retried = await request("/api/long-goals/sync", {
+      method: "POST",
+      cookie: user.cookie,
+      body: { day: new Date().toISOString().slice(0, 10) },
+    });
+    expect(retried.payload.rewarded).toBe(false);
+    expect(models.rewards).toHaveLength(3);
   });
 
   it("generates and saves steps once, skips generation for supplied steps", async () => {

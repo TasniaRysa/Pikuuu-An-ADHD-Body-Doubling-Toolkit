@@ -4,7 +4,7 @@ const rewardSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     taskId: { type: mongoose.Schema.Types.ObjectId, ref: "Task", default: null },
-    type: { type: String, enum: ["coin", "diamond"], required: true },
+    type: { type: String, enum: ["coin", "diamond", "crest"], required: true },
     amount: { type: Number, required: true, min: 1 },
     reason: { type: String, required: true, trim: true, maxlength: 240 },
     earnedAt: { type: Date, required: true, default: Date.now },

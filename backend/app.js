@@ -44,6 +44,17 @@ function localDateInTimezone(timezone) {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
+function dateInTimezone(date, timezone) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
 export function createApp({
   sessionSecret = process.env.SESSION_SECRET,
   appOrigin = process.env.APP_ORIGIN ?? "http://localhost:5173",
@@ -270,6 +281,33 @@ export function createApp({
       $or: [{ dailyTaskId: null }, { occurrenceDate }],
     });
     return res.json({ tasks });
+  }));
+
+  app.get("/api/stats/weekly-tasks", requireAuth, asyncRoute(async (req, res) => {
+    const user = await models.User.findById(req.session.userId);
+    if (!user) return res.status(404).json({ error: "User not found." });
+    const requestedTimezone = typeof req.query.timezone === "string" ? req.query.timezone : null;
+    const timezone = user.timezone || requestedTimezone || "UTC";
+    try {
+      new Intl.DateTimeFormat("en-US", { timeZone: timezone });
+    } catch {
+      return res.status(400).json({ error: "Provide a valid timezone." });
+    }
+    const today = localDateInTimezone(timezone);
+    const days = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(`${today}T00:00:00.000Z`);
+      date.setUTCDate(date.getUTCDate() - (6 - index));
+      return date.toISOString().slice(0, 10);
+    });
+    const tasks = await models.Task.find({ userId: req.session.userId });
+    const counts = Object.fromEntries(days.map((day) => [day, 0]));
+    for (const task of tasks) {
+      if (task.completed && task.completedAt) {
+        const day = dateInTimezone(new Date(task.completedAt), timezone);
+        if (Object.hasOwn(counts, day)) counts[day] += 1;
+      }
+    }
+    return res.json({ days: days.map((day) => ({ day, count: counts[day] })) });
   }));
 
   app.get("/api/daily-tasks", requireAuth, asyncRoute(async (req, res) => {
@@ -513,6 +551,7 @@ export function createApp({
           {
             $set: {
               completed: true,
+              completedAt: new Date(),
               "steps.$[].completed": true,
               "steps.$[].completedAt": new Date(),
             },
