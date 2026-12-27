@@ -1,21 +1,21 @@
 const { app, BrowserWindow, screen } = require("electron");
 
 const APP_URL = process.env.PINKU_URL || "http://localhost:5173";
-const BAR = { width: 720, height: 56 };
+// Taller and wider than the bar itself: room for the mascot and the cheer message.
+const BAR = { width: 864, height: 116 };
 
-// Grey slim strip, plus dragging for the frameless window.
+// Same pink pill as the in-app bar, floating on a see-through window.
 const BAR_CSS = `
+:root, html, body.floating-bar-window { background: transparent !important; min-width: 0; min-height: 0; }
 body.floating-bar-window .floating-bar {
   -webkit-app-region: drag;
-  background: linear-gradient( #dda7d2 , #e8bacf, #ebd2e3);
-  color: #180909; text-shadow: 0 1px 2px #0006; gap: 10px;
+  width: calc(100% - 44px); height: 58px; margin: 14px 10px 0 34px; padding: 8px 14px 8px 68px;
+  border: 1px solid #ffe6f3; border-radius: 18px;
+  box-shadow: inset 0 1px 2px #fff, inset 0 -2px 5px #7b345a40, 0 4px 9px #4c254040;
 }
-body.floating-bar-window .floating-bar-text span { color: #281a27; }
-body.floating-bar-window .floating-bar button {
-  -webkit-app-region: no-drag;
-  background: transparent; border-color: transparent; box-shadow: none; color: #2c1d29;
-}
-body.floating-bar-window .floating-bar button:hover:not(:disabled) { background: #2a162640; }
+body.floating-bar-window .floating-bar-mascot { left: -30px; max-height: none; }
+body.floating-bar-window .floating-bar button { -webkit-app-region: no-drag; }
+body.floating-bar-window .floating-bar-message { top: calc(100% + 3px); bottom: auto; left: 68px; padding: 3px 12px; }
 `;
 
 function createWindow() {
@@ -41,6 +41,9 @@ function createWindow() {
         x: Math.round(area.x + (area.width - BAR.width) / 2),
         y: area.y,
         frame: false,
+        transparent: true,
+        backgroundColor: "#00000000",
+        hasShadow: false,
         resizable: false,
         maximizable: false,
         minimizable: false,
