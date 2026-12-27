@@ -24,6 +24,7 @@ const publicUser = (user) => ({
   displayName: user.displayName,
   coinBalance: user.coinBalance,
   diamondBalance: user.diamondBalance,
+  featureTourCompleted: user.featureTourCompleted ?? false,
   dailyStartTimes: user.dailyStartTimes ?? [],
   timezone: user.timezone ?? null,
 });
@@ -166,6 +167,16 @@ export function createApp({
         return res.status(401).json({ error: "Please sign in." });
       });
     }
+    return res.json({ user: publicUser(user) });
+  }));
+
+  app.post("/api/auth/feature-tour/complete", requireAuth, asyncRoute(async (req, res) => {
+    const user = await models.User.findByIdAndUpdate(
+      req.session.userId,
+      { $set: { featureTourCompleted: true } },
+      { new: true, runValidators: true },
+    );
+    if (!user) return res.status(404).json({ error: "User not found." });
     return res.json({ user: publicUser(user) });
   }));
 

@@ -14,6 +14,7 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true, select: false },
     coinBalance: { type: Number, min: 0, default: 0 },
     diamondBalance: { type: Number, min: 0, default: 0 },
+    featureTourCompleted: { type: Boolean, default: false },
     dailyStartTimes: {
       type: [{ type: String, match: /^([01]\d|2[0-3]):[0-5]\d$/ }],
       default: [],

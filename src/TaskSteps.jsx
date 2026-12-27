@@ -65,10 +65,10 @@ export default function TaskSteps({ task, onComplete, onSkip, onEdit, onDelete, 
           {editing === index
             ? <input aria-label="Edit tiny step" autoFocus maxLength={240} value={editValue} onChange={(event) => setEditValue(event.target.value)} onBlur={() => saveEdit(index)} onKeyDown={(event) => { if (event.key === "Enter") saveEdit(index); if (event.key === "Escape") setEditing(null); }} />
             : <span className="step-edit">{step}</span>}
-          {!task.completed && editing !== index && <span className="step-actions">
+          {!task.completed && editing !== index && <span className="step-actions" role="group" aria-label="Step actions">
             {!done && <button type="button" onClick={() => onSkip(index)}>Skip</button>}
             <button type="button" aria-label={`Edit step: ${step}`} onClick={() => { setEditing(index); setEditValue(step); }}>Edit</button>
-            <button type="button" aria-label={`Delete step: ${step}`} onClick={() => onDelete(index)}>Delete</button>
+            <button type="button" className="step-delete-action" aria-label={`Delete step: ${step}`} onClick={() => onDelete(index)}>Delete</button>
           </span>}
         </div>;
       })}

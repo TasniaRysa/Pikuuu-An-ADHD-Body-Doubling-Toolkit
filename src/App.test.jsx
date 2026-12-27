@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import App from "./App.jsx";
 
@@ -37,16 +37,77 @@ describe("Pinku navigation and work flow", () => {
     expect(screen.getByRole("heading", { name: "Gather the watering supplies" })).toBeInTheDocument();
   });
 
-  it("shows a task-list anchored login prompt and opens the add form when accepted", () => {
-    render(<App showLoginTaskPrompt />);
-    const navigation = screen.getByRole("navigation", { name: "Pinku sections" });
-    const prompt = within(navigation).getByRole("dialog", { name: "Want to add a task?" });
-    expect(prompt).toBeInTheDocument();
+  it("guides a new signed-in user through the features and saves completion", async () => {
+    const fetchMock = vi.fn((url) => Promise.resolve({
+      ok: true,
+      status: 200,
+      json: async () => url.startsWith("/api/tasks")
+        ? { tasks: [{
+          _id: "tour-task",
+          title: "A tour task",
+          estimatedMinutes: 20,
+          priority: "Normal",
+          priorityStars: 3,
+          steps: [{ _id: "tour-step", title: "Begin", completed: false }],
+          completed: false,
+        }] }
+        : url === "/api/auth/feature-tour/complete"
+          ? { user: { id: "user-1", featureTourCompleted: true } }
+          : url === "/api/rewards"
+            ? { rewards: [] }
+            : url === "/api/preferences"
+              ? { dailyStartTimes: [], timezone: "UTC" }
+              : url === "/api/daily-tasks"
+                ? { dailyTasks: [] }
+                : { notifications: [] },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App user={{ id: "user-1", featureTourCompleted: false }} />);
 
-    fireEvent.click(within(prompt).getByRole("button", { name: "Add a task" }));
-    expect(screen.getByRole("region", { name: "Task list" })).toBeInTheDocument();
-    expect(screen.getByPlaceholderText(/any task you want to remember/i)).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Want to add a task?" })).not.toBeInTheDocument();
+    const tour = await screen.findByRole("dialog", { name: "Work with Pinku" });
+    expect(within(tour).getByText(/body-doubling space/i)).toBeInTheDocument();
+    const stepTitles = [
+      "Take Pinku with you",
+      "Your task list",
+      "Daily tasks",
+      "Long-term goals",
+      "Coins and diamonds",
+    ];
+    for (const title of stepTitles) {
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "OK" }));
+      expect(await screen.findByRole("dialog", { name: title })).toBeInTheDocument();
+    }
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "OK, got it" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/auth/feature-tour/complete",
+      expect.objectContaining({ method: "POST", credentials: "include" }),
+    ));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("lets a new signed-in user skip the tour and saves that choice", async () => {
+    const fetchMock = vi.fn((url) => Promise.resolve({
+      ok: true,
+      status: 200,
+      json: async () => url.startsWith("/api/tasks") ? { tasks: [] }
+        : url === "/api/auth/feature-tour/complete" ? { user: { featureTourCompleted: true } }
+          : url === "/api/rewards" ? { rewards: [] }
+            : url === "/api/preferences" ? { dailyStartTimes: [], timezone: "UTC" }
+              : url === "/api/daily-tasks" ? { dailyTasks: [] }
+                : { notifications: [] },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App user={{ id: "user-1", featureTourCompleted: false }} />);
+    const tour = await screen.findByRole("dialog", { name: "Work with Pinku" });
+
+    fireEvent.click(within(tour).getByRole("button", { name: "Skip tour" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/auth/feature-tour/complete",
+      expect.objectContaining({ method: "POST", credentials: "include" }),
+    ));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("uses five selectable priority stars and sorts by stars before deadlines", () => {

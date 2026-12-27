@@ -1,25 +1,17 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import ProtectedApp from "./ProtectedApp.jsx";
-
-function RouteState() {
-  const location = useLocation();
-  return <output data-testid="route-state">{JSON.stringify(location.state)}</output>;
-}
 
 function jsonResponse(payload) {
   return { ok: true, status: 200, json: async () => payload };
 }
 
-function renderProtectedApp(promptToAddTask) {
+function renderProtectedApp() {
   return render(
-    <MemoryRouter initialEntries={[{
-      pathname: "/app",
-      state: promptToAddTask ? { promptToAddTask: true } : null,
-    }]}>
+    <MemoryRouter initialEntries={["/app"]}>
       <Routes>
-        <Route path="/app" element={<><ProtectedApp /><RouteState /></>} />
+        <Route path="/app" element={<ProtectedApp />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -28,26 +20,32 @@ function renderProtectedApp(promptToAddTask) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Pinku authenticated route", () => {
-  it("consumes the login prompt state so it does not return after a refresh", async () => {
-    vi.stubGlobal("fetch", vi.fn((url) => Promise.resolve(
-      url === "/api/auth/me"
-        ? jsonResponse({ user: { id: "user-1", displayName: "Maya" } })
-        : url === "/api/tasks"
-          ? jsonResponse({ tasks: [] })
-          : url === "/api/rewards"
-            ? jsonResponse({ rewards: [] })
-            : url === "/api/preferences"
-              ? jsonResponse({ dailyStartTimes: [], timezone: "UTC" })
-            : jsonResponse({ notifications: [] }),
-    )));
+  it("shows the tour on first login only while the server reports it incomplete", async () => {
+    let tourCompleted = false;
+    vi.stubGlobal("fetch", vi.fn((url, options = {}) => {
+      if (url === "/api/auth/me") {
+        return Promise.resolve(jsonResponse({ user: { id: "user-1", displayName: "Maya", featureTourCompleted: tourCompleted } }));
+      }
+      if (url === "/api/auth/feature-tour/complete" && options.method === "POST") {
+        tourCompleted = true;
+        return Promise.resolve(jsonResponse({ user: { id: "user-1", featureTourCompleted: true } }));
+      }
+      return Promise.resolve(jsonResponse(url.startsWith("/api/tasks") ? { tasks: [] }
+        : url === "/api/rewards" ? { rewards: [] }
+          : url === "/api/preferences" ? { dailyStartTimes: [], timezone: "UTC" }
+            : url === "/api/daily-tasks" ? { dailyTasks: [] }
+              : { notifications: [] }));
+    }));
 
-    const firstVisit = renderProtectedApp(true);
-    expect(await screen.findByRole("dialog", { name: "Want to add a task?" })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId("route-state")).toHaveTextContent("null"));
-
+    const firstVisit = renderProtectedApp();
+    const tour = await screen.findByRole("dialog", { name: "Work with Pinku" });
+    fireEvent.click(within(tour).getByRole("button", { name: "Skip tour" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     firstVisit.unmount();
-    renderProtectedApp(false);
-    await waitFor(() => expect(screen.getByRole("navigation", { name: "Pinku sections" })).toBeInTheDocument());
-    expect(screen.queryByRole("dialog", { name: "Want to add a task?" })).not.toBeInTheDocument();
+
+    renderProtectedApp();
+    expect(await screen.findByText("Hi, Maya")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("Loading your Pinku space…")).not.toBeInTheDocument());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

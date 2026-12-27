@@ -9,6 +9,7 @@ import TaskSteps, { toStepTitles } from "./TaskSteps.jsx";
 import TimeSelect from "./TimeSelect.jsx";
 import PinkuBar from "./PinkuBar.jsx";
 import LongGoals from "./LongGoals.jsx";
+import FeatureTour from "./FeatureTour.jsx";
 
 async function apiRequest(path, { method = "GET", body } = {}) {
   const response = await fetch(`/api${path}`, {
@@ -107,7 +108,7 @@ function getTaskSelectionReason(task, tasks) {
   return "order (added first)";
 }
 
-function App({ user, onLogout, showLoginTaskPrompt = false }) {
+function App({ user, onLogout }) {
   const [view, setView] = useState("work");
   const [tasks, setTasks] = useState(() => user?.id ? [] : starterTasks);
   const [activeId, setActiveId] = useState(1);
@@ -115,7 +116,7 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
   const [running, setRunning] = useState(false);
   const [expired, setExpired] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [showTaskPrompt, setShowTaskPrompt] = useState(showLoginTaskPrompt);
+  const [tourDismissed, setTourDismissed] = useState(false);
   const [draftTitle, setDraftTitle] = useState("");
   const [draftMinutes, setDraftMinutes] = useState("20");
   const [draftDeadline, setDraftDeadline] = useState("");
@@ -138,11 +139,6 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
   );
    const sentStartReminders = useRef(new Set());
 
-  useEffect(() => {
-    if (!showTaskPrompt) return undefined;
-    const timeout = window.setTimeout(() => setShowTaskPrompt(false), 7000);
-    return () => window.clearTimeout(timeout);
-  }, [showTaskPrompt]);
   useEffect(() => {
     if (!user?.id) return undefined;
     let current = true;
@@ -609,25 +605,22 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
     void chooseTask(openTasks[(index + 1) % openTasks.length]);
   }
 
+  async function completeFeatureTour() {
+    await apiRequest("/auth/feature-tour/complete", { method: "POST" });
+    setTourDismissed(true);
+  }
+
   return (
     <main className="app">
       <nav className="rail" aria-label="Pinku sections">
         <div className="rail-brand" aria-label="Pinku"><Heart size={22} fill="currentColor" /></div>
         <div className="rail-actions">
-          <button className={`rail-button ${view === "work" ? "selected" : ""}`} aria-label="Work with Pinku" title="Work with Pinku" aria-current={view === "work" ? "page" : undefined} onClick={() => setView("work")}><Heart size={22} /></button>
+          <button data-tour="nav-work" className={`rail-button ${view === "work" ? "selected" : ""}`} aria-label="Work with Pinku" title="Work with Pinku" aria-current={view === "work" ? "page" : undefined} onClick={() => setView("work")}><Heart size={22} /></button>
           <div className="rail-task-anchor">
-            <button className={`rail-button ${view === "tasks" ? "selected" : ""}`} aria-label="Task list" title="Task list" aria-current={view === "tasks" ? "page" : undefined} onClick={() => setView("tasks")}><ListTodo size={22} /></button>
-            {showTaskPrompt && <section className="login-task-prompt" role="dialog" aria-label="Want to add a task?">
-              <button className="login-task-dismiss" aria-label="Not now" onClick={() => setShowTaskPrompt(false)}><X size={15} /></button>
-              <span className="dialog-heart"><Heart size={22} fill="currentColor" /></span>
-              <h2>Want to add a task?</h2>
-              <p>Let’s get one little thing onto your list.</p>
-              <button className="primary-button" onClick={() => { setView("tasks"); setAdding(true); setShowTaskPrompt(false); }}>Add a task</button>
-              <button className="login-task-later" onClick={() => setShowTaskPrompt(false)}>Maybe later</button>
-            </section>}
+            <button data-tour="nav-tasks" className={`rail-button ${view === "tasks" ? "selected" : ""}`} aria-label="Task list" title="Task list" aria-current={view === "tasks" ? "page" : undefined} onClick={() => setView("tasks")}><ListTodo size={22} /></button>
           </div>
-          <button className={`rail-button ${view === "daily" ? "selected" : ""}`} aria-label="Daily tasks" title="Daily tasks" aria-current={view === "daily" ? "page" : undefined} onClick={() => setView("daily")}><Clock3 size={22} /></button>
-          <button className={`rail-button ${view === "goals" ? "selected" : ""}`} aria-label="Long-term targets" title="Long-term targets" aria-current={view === "goals" ? "page" : undefined} onClick={() => setView("goals")}><CalendarDays size={22} /></button>
+          <button data-tour="nav-daily" className={`rail-button ${view === "daily" ? "selected" : ""}`} aria-label="Daily tasks" title="Daily tasks" aria-current={view === "daily" ? "page" : undefined} onClick={() => setView("daily")}><Clock3 size={22} /></button>
+          <button data-tour="nav-goals" className={`rail-button ${view === "goals" ? "selected" : ""}`} aria-label="Long-term targets" title="Long-term targets" aria-current={view === "goals" ? "page" : undefined} onClick={() => setView("goals")}><CalendarDays size={22} /></button>
           <button className={`rail-button ${view === "stats" ? "selected" : ""}`} aria-label="Stats" title="Stats" aria-current={view === "stats" ? "page" : undefined} onClick={() => setView("stats")}><BarChart3 size={22} /></button>
         </div>
         <div className="rail-bottom"><span className="rail-gem"><Gem size={18} /></span></div>
@@ -648,13 +641,17 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
         onExtend={() => startTimer(10)}
       />}
 
+      {!dataLoading && user?.id && user.featureTourCompleted === false && !tourDismissed && (
+        <FeatureTour onComplete={completeFeatureTour} onNavigate={setView} />
+      )}
+
       <div className="app-content">
         <header className="topbar">
           <div className="wordmark"><span>Pinku</span><i>.</i><small>your gentle body-doubling space</small></div>
           <div className="topbar-actions">
             {user && <span className="user-greeting">Hi, {user.displayName}</span>}
             {user && <span className="notification-badge">{notifications.filter((notification) => !notification.readAt).length} reminders</span>}
-            <div className="header-timer"><span className={`timer-indicator ${running ? "active" : ""}`} /><span>FOCUS TIMER</span><strong>{timeLabel(remaining)}</strong></div>
+            <div className="header-timer" data-tour="header-timer"><span className={`timer-indicator ${running ? "active" : ""}`} /><span>FOCUS TIMER</span><strong>{timeLabel(remaining)}</strong></div>
             {onLogout && <button className="logout-button" onClick={onLogout}>Sign out</button>}
           </div>
         </header>
@@ -668,7 +665,7 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
           <button aria-label="Dismiss reminder" onClick={() => setReminderToast("")}><X size={16} /></button>
         </aside>}
         {!dataLoading && view === "work" && !activeTask && (
-          <section className="content-view empty-work" aria-label="Work with Pinku">
+          <section className="content-view empty-work" data-tour="work-screen" aria-label="Work with Pinku">
             <img src={mascot} alt="Pinku, your body-doubling buddy" />
             <h1>Ready when you are.</h1>
             <p>Add a tiny task and Pinku will help you get started.</p>
@@ -676,7 +673,7 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
           </section>
         )}
         {!dataLoading && view === "work" && activeTask && (
-          <section className="work-screen" aria-label="Work with Pinku">
+          <section className="work-screen" data-tour="work-screen" aria-label="Work with Pinku">
             <header className="screen-heading">
               <span className="overline"><Sparkles size={14} /> YOUR BODY-DOUBLING BUDDY</span>
               <h1>We can start really, really small.</h1>
@@ -845,8 +842,8 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
           <section className="content-view stats-view" aria-label="Stats">
             <div className="view-heading"><div><span className="overline">YOUR LITTLE WINS</span><h1>Look at you go!</h1><p>Every step counts, even the tiny ones.</p></div><Sparkles className="stats-sparkle" size={28} /></div>
             <div className="stats-grid">
-              <article className="stat-card"><span className="stat-icon coin-icon"><Coins size={22} /></span><strong>{coins}</strong><h2>Tiny-step coins</h2><p>One for every little step you completed or skipped.</p></article>
-              <article className="stat-card"><span className="stat-icon gem-icon"><Gem size={22} /></span><strong>{stars}</strong><h2>Diamond stars</h2><p>One for each task you finished. Look at that!</p></article>
+              <article className="stat-card" data-tour="coin-card"><span className="stat-icon coin-icon"><Coins size={22} /></span><strong>{coins}</strong><h2>Tiny-step coins</h2><p>One for every little step you completed or skipped.</p></article>
+              <article className="stat-card" data-tour="diamond-card"><span className="stat-icon gem-icon"><Gem size={22} /></span><strong>{stars}</strong><h2>Diamond stars</h2><p>One for each task you finished. Look at that!</p></article>
               <article className="stat-card streak-card"><span className="stat-icon heart-icon"><Heart size={22} /></span><strong>2 days</strong><h2>Gentle streak</h2><p>You showed up for yourself. That matters.</p><div className="streak-dots"><i /><i /><i /><i /><i /><i /><i /></div></article>
             </div>
             <section className="stats-note"><img src={mascot} alt="" /><p><strong>Consistency isn’t perfection.</strong><br />Coming back is part of the practice.</p></section>

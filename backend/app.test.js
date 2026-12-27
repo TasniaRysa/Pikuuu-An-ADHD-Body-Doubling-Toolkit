@@ -24,6 +24,7 @@ function fakeModels() {
           _id: new mongoose.Types.ObjectId(),
           coinBalance: 0,
           diamondBalance: 0,
+          featureTourCompleted: false,
           dailyStartTimes: [],
           timezone: null,
           ...fields,
@@ -165,6 +166,7 @@ describe("Pinku authentication and user data", () => {
     expect(created.response.status).toBe(201);
     expect(created.payload.user.email).toBe("person@example.com");
     expect(created.payload.user).not.toHaveProperty("passwordHash");
+    expect(created.payload.user.featureTourCompleted).toBe(false);
     expect(models.users[0].passwordHash).not.toBe("safe-passphrase-123");
     expect(models.users[0].passwordHash).toMatch(/^\$argon2id\$/);
     const duplicate = await signup("PERSON@example.com");
@@ -184,7 +186,26 @@ describe("Pinku authentication and user data", () => {
     });
     expect(loggedIn.response.status).toBe(200);
     expect(loggedIn.payload.user.displayName).toBe("Pinku user");
+    expect(loggedIn.payload.user.featureTourCompleted).toBe(false);
     expect(loggedIn.payload.user).not.toHaveProperty("passwordHash");
+  });
+
+  it("saves feature-tour completion only for the signed-in user", async () => {
+    const firstUser = await signup("tour-first@example.com");
+    const secondUser = await signup("tour-second@example.com");
+
+    const completed = await request("/api/auth/feature-tour/complete", {
+      method: "POST",
+      cookie: firstUser.cookie,
+    });
+    expect(completed.response.status).toBe(200);
+    expect(completed.payload.user.featureTourCompleted).toBe(true);
+    expect(models.users[0].featureTourCompleted).toBe(true);
+
+    const firstUserSession = await request("/api/auth/me", { cookie: firstUser.cookie });
+    const secondUserSession = await request("/api/auth/me", { cookie: secondUser.cookie });
+    expect(firstUserSession.payload.user.featureTourCompleted).toBe(true);
+    expect(secondUserSession.payload.user.featureTourCompleted).toBe(false);
   });
 
   it("uses a generic error for incorrect credentials and rejects untrusted origins", async () => {

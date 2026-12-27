@@ -49,11 +49,11 @@ describe("Pinku landing page authentication", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create my account" }));
 
     expect(await screen.findByRole("heading", { name: "Welcome to your Pinku space" })).toBeInTheDocument();
-    expect(screen.getByTestId("task-prompt-navigation-state")).toHaveTextContent("true");
+    expect(screen.getByTestId("task-prompt-navigation-state")).toHaveTextContent("false");
     expect(fetchMock).toHaveBeenCalledWith("/api/auth/signup", expect.objectContaining({ method: "POST" }));
   });
 
-  it("asks to add a task after a successful login", async () => {
+  it("signs in without showing a recurring task prompt", async () => {
     vi.stubGlobal("fetch", vi.fn((url) => Promise.resolve(
       url === "/api/auth/me"
         ? jsonResponse(401, { error: "Please sign in." })
@@ -66,7 +66,7 @@ describe("Pinku landing page authentication", () => {
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "safe-passphrase-123" } });
     fireEvent.click(screen.getByRole("button", { name: "Log in gently" }));
 
-    expect(await screen.findByTestId("task-prompt-navigation-state")).toHaveTextContent("true");
+    expect(await screen.findByTestId("task-prompt-navigation-state")).toHaveTextContent("false");
   });
 
   it("shows authentication errors without routing away from the form", async () => {

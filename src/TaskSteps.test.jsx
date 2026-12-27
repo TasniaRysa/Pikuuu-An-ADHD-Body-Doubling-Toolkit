@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import App from "./App.jsx";
 
@@ -22,6 +22,10 @@ describe("task and step management", () => {
     addOwnTask(twelve);
     expect(screen.getByText("Step number 3")).toBeInTheDocument();
     expect(screen.queryByText("Step number 4")).not.toBeInTheDocument();
+    const actions = within(screen.getByText("Step number 3").parentElement).getByRole("group", { name: "Step actions" });
+    expect(within(actions).getByRole("button", { name: "Skip" })).toBeInTheDocument();
+    expect(within(actions).getByRole("button", { name: "Edit step: Step number 3" })).toBeInTheDocument();
+    expect(within(actions).getByRole("button", { name: "Delete step: Step number 3" })).toBeInTheDocument();
     click("Show all steps (12)");
     expect(screen.getByText("Step number 12")).toBeInTheDocument();
     click("Show fewer steps");

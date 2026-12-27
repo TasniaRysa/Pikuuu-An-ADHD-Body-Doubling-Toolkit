@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import App from "./App.jsx";
 
 export default function ProtectedApp() {
   const navigate = useNavigate();
-  const location = useLocation();
   const [authState, setAuthState] = useState({ loading: true, user: null, error: "" });
 
   useEffect(() => {
@@ -18,9 +17,7 @@ export default function ProtectedApp() {
         const result = await response.json();
         if (!response.ok) throw new Error(result.error ?? "Unable to verify your session.");
         if (current) {
-          const promptToAddTask = location.state?.promptToAddTask === true;
-          setAuthState({ loading: false, user: result.user, error: "", promptToAddTask });
-          if (promptToAddTask) navigate("/app", { replace: true, state: null });
+          setAuthState({ loading: false, user: result.user, error: "" });
         }
       })
       .catch((error) => {
@@ -42,5 +39,5 @@ export default function ProtectedApp() {
   if (authState.loading) return <p className="route-loading" role="status">Opening your Pinku space…</p>;
   if (authState.error) return <main className="route-error" role="alert">{authState.error}<button onClick={() => window.location.reload()}>Try again</button></main>;
   if (!authState.user) return <Navigate to="/" replace />;
-  return <App user={authState.user} onLogout={logout} showLoginTaskPrompt={authState.promptToAddTask} />;
+  return <App user={authState.user} onLogout={logout} />;
 }

@@ -86,7 +86,7 @@ export default function PinkuBar({ task, stepIndex, time, running, expired, canS
   const stopDrag = () => { drag.current = null; };
 
   const bar = (
-    <aside className="floating-bar" aria-label="Pinku floating bar" style={position && !popup ? { left: position.x, top: position.y, transform: "none" } : undefined} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag}>
+    <aside className="floating-bar" data-tour="floating-bar" aria-label="Pinku floating bar" style={position && !popup ? { left: position.x, top: position.y, transform: "none" } : undefined} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag}>
       <PinkuFace className="floating-bar-mascot" />
       <div className="floating-bar-text">
         <strong title={task.title}>{task.title}</strong>
@@ -108,7 +108,7 @@ export default function PinkuBar({ task, stepIndex, time, running, expired, canS
           ? <button type="button" className="floating-bar-extend" onClick={onExtend}>+10 min</button>
           : <button type="button" aria-label={running ? "Pause bar timer" : "Start bar timer"} title={running ? "Pause timer" : "Start timer"} onClick={onToggleTimer}>{running ? <Pause size={16} /> : <Play size={16} />}</button>}
       </div>
-      {canPopOut && !popup && <button type="button" aria-label="Float over other apps" title="Float over other apps" onClick={popOut}><PictureInPicture2 size={16} /></button>}
+      {canPopOut && !popup && <button data-tour="float-button" type="button" aria-label="Float over other apps" title="Float over other apps" onClick={popOut}><PictureInPicture2 size={16} /></button>}
       {message && <p className="floating-bar-message" role="status">{message}</p>}
     </aside>
   );
