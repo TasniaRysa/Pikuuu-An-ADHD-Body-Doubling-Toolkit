@@ -88,3 +88,39 @@ describe("words and rewards across both windows", () => {
     vi.useRealTimers();
   });
 });
+
+describe("finishing a task in the floating window", () => {
+  it("shows the diamond, asks to go back, and stays up after the last task", async () => {
+    vi.useFakeTimers();
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    const doc = frame.contentDocument;
+    const pip = { document: doc, addEventListener: () => {}, close: vi.fn() };
+    vi.stubGlobal("documentPictureInPicture", { requestWindow: async () => pip });
+    const focus = vi.spyOn(window, "focus").mockImplementation(() => {});
+    const { unmount } = render(<App />);
+    await press("Float over other apps");
+    const click = (label) => act(async () => {
+      const button = doc.querySelector(`[aria-label="${label}"]`)
+        ?? [...doc.querySelectorAll("button")].find((item) => item.textContent === label);
+      fireEvent.click(button);
+    });
+
+    await click("Task done");
+    expect(doc.querySelector(".bar-reward-pop")).not.toBeNull();
+    act(() => vi.advanceTimersByTime(1500));
+    expect(doc.body.textContent).toContain("Go back to the app?");
+    await click("Not now");
+
+    await click("Task done"); // the last open task
+    expect(pip.close).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1500));
+    await click("Yes");
+    expect(focus).toHaveBeenCalled();
+    expect(pip.close).toHaveBeenCalled();
+
+    focus.mockRestore();
+    unmount();
+    frame.remove();
+    vi.useRealTimers();
+  });
+});

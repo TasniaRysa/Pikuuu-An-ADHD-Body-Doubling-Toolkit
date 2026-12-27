@@ -32,10 +32,15 @@ export default function PinkuBar({ task, stepIndex, time, running, expired, canS
   const floating = useRef(null); // the popup, readable from timers
   floating.current = popup;
   const [reward, setReward] = useState(null);
+  const [finished, setFinished] = useState(null); // after a task: "reward", then "ask"
 
   // In the floating window a reward just pops up where it is.
   useEffect(() => {
-    const show = (event) => { if (floating.current) setReward({ type: event.detail, id: Date.now() }); };
+    const show = (event) => {
+      if (!floating.current) return;
+      setReward({ type: event.detail, id: Date.now() });
+      if (event.detail === "diamond") setFinished("reward");
+    };
     window.addEventListener("pinku-reward", show);
     return () => window.removeEventListener("pinku-reward", show);
   }, []);
@@ -46,7 +51,25 @@ export default function PinkuBar({ task, stepIndex, time, running, expired, canS
     return () => window.clearTimeout(timeout);
   }, [reward]);
 
+  useEffect(() => {
+    if (finished !== "reward") return undefined;
+    const timeout = window.setTimeout(() => setFinished("ask"), REWARD_FOR);
+    return () => window.clearTimeout(timeout);
+  }, [finished]);
+
+  // Closing the floating window also drops an unanswered question.
+  useEffect(() => {
+    if (!popup) setFinished(null);
+  }, [popup]);
+
   useEffect(() => () => popup?.close(), [popup]);
+
+  // With nothing left to do, close the floating window once the question is answered.
+  useEffect(() => {
+    if (task || finished || !popup) return;
+    popup.close();
+    setPopup(null);
+  }, [task, finished, popup]);
 
   async function popOut() {
     try {
@@ -63,11 +86,11 @@ export default function PinkuBar({ task, stepIndex, time, running, expired, canS
   }
   // Desktop app: float the bar as soon as there is a task.
   useEffect(() => {
-    if (isDesktop) popOut();
-  }, []);
+    if (isDesktop && task && !popup) popOut();
+  }, [Boolean(task)]);
 
   const hasStep = stepIndex >= 0;
-  const step = hasStep ? task.steps[stepIndex] : task.steps.length ? "All tiny steps done!" : "No tiny steps yet.";
+  const step = hasStep ? task.steps[stepIndex] : task?.steps.length ? "All tiny steps done!" : "No tiny steps yet.";
 
   function cheer() {
     const next = PINKU_MESSAGES[nextMessage.current % PINKU_MESSAGES.length];
@@ -106,7 +129,23 @@ export default function PinkuBar({ task, stepIndex, time, running, expired, canS
 
   const stopDrag = () => { drag.current = null; };
 
-  const bar = (
+  if (!task && !finished) return null;
+
+  const question = (
+    <aside className="floating-bar" aria-label="Pinku floating bar">
+      <PinkuFace className="floating-bar-mascot" />
+      <div className="floating-bar-ask" role="alertdialog" aria-label="Task done">
+        <strong>{finished === "ask" ? "Task done! Go back to the app?" : "Task done!"}</strong>
+        {finished === "ask" && <>
+          <button type="button" onClick={() => { onOpenBuddy(); setFinished(null); }}>Yes</button>
+          <button type="button" onClick={() => setFinished(null)}>Not now</button>
+        </>}
+      </div>
+      {reward && <img key={reward.id} className="bar-reward-pop" src={IMAGES[reward.type]} alt={`You earned a ${reward.type}`} />}
+    </aside>
+  );
+
+  const bar = task && (
     <aside className="floating-bar" data-tour="floating-bar" aria-label="Pinku floating bar" style={position && !popup ? { left: position.x, top: position.y, transform: "none" } : undefined} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag}>
       <PinkuFace className="floating-bar-mascot" />
       <div className="floating-bar-text">
@@ -136,5 +175,6 @@ export default function PinkuBar({ task, stepIndex, time, running, expired, canS
     </aside>
   );
 
-  return popup ? createPortal(bar, popup.document.body) : bar;
+  const content = popup && finished ? question : bar;
+  return popup ? createPortal(content, popup.document.body) : content || null;
 }

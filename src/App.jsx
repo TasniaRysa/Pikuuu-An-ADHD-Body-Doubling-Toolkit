@@ -723,7 +723,7 @@ function App({ user, onLogout }) {
         <div className="rail-bottom"><span className="rail-gem"><Gem size={18} /></span></div>
       </nav>
 
-      {!dataLoading && activeTask && <PinkuBar
+      {!dataLoading && <PinkuBar
         task={activeTask}
         stepIndex={stepIndex}
         time={timeLabel(remaining)}
@@ -956,7 +956,7 @@ function App({ user, onLogout }) {
               <article className="stat-card" data-tour="diamond-card"><span className="stat-icon gem-icon"><Gem size={22} /></span><strong>{stars}</strong><h2>Diamond stars</h2><p>One for each task you finished. Look at that!</p></article>
               <article className="stat-card streak-card"><span className="stat-icon heart-icon"><Heart size={22} /></span><strong>2 days</strong><h2>Gentle streak</h2><p>You showed up for yourself. That matters.</p><div className="streak-dots"><i /><i /><i /><i /><i /><i /><i /></div></article>
             </div>
-            <section className="stats-note"><img src={mascot} alt="" /><p><strong>Consistency isn’t perfection.</strong><br />Coming back is part of the practice.</p></section>
+            <section className="stats-note"><img src={mascot} alt="" /><p><strong>Being Consistent itself is progress</strong><br />Coming back is part of the practice.</p></section>
           </section>
         )}
         {affirmation && <p className="main-affirmation" aria-live="polite">{affirmation}</p>}
