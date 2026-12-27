@@ -252,6 +252,14 @@ function App({ user, onLogout }) {
     ? rewardLedger.filter((reward) => reward.type === "diamond").reduce((sum, reward) => sum + reward.amount, 0)
     : tasks.filter((task) => task.completed).length;
 
+  // Nothing left to work on: stop the focus timer and put it back to its default.
+  useEffect(() => {
+    if (activeTask) return;
+    setRunning(false);
+    setExpired(false);
+    setRemaining(25 * 60);
+  }, [activeTask?.id]);
+
   useEffect(() => {
     if (!running || remaining <= 0) return undefined;
     // Measure real elapsed time: browsers slow down timers in background tabs.
@@ -760,7 +768,7 @@ function App({ user, onLogout }) {
           <div className="topbar-actions">
             {user && <span className="user-greeting">Hi, {user.displayName}</span>}
             {user && <span className="notification-badge">{notifications.filter((notification) => !notification.readAt).length} reminders</span>}
-            <div className="header-timer" data-tour="header-timer"><span className={`timer-indicator ${running ? "active" : ""}`} /><span>FOCUS TIMER</span><strong>{timeLabel(remaining)}</strong></div>
+            {activeTask && <div className="header-timer" data-tour="header-timer"><span className={`timer-indicator ${running ? "active" : ""}`} /><span>FOCUS TIMER</span><strong>{timeLabel(remaining)}</strong></div>}
             <button type="button" className="logout-button buddy-button" aria-current={view === "work" ? "page" : undefined} onClick={openBuddy}><Heart size={13} /> Body doubling</button>
             {onLogout && <button className="logout-button" onClick={onLogout}>Sign out</button>}
           </div>

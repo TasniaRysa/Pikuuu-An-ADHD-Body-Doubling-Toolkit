@@ -97,6 +97,7 @@ describe("finishing a task in the floating window", () => {
     const pip = { document: doc, addEventListener: () => {}, close: vi.fn() };
     vi.stubGlobal("documentPictureInPicture", { requestWindow: async () => pip });
     const focus = vi.spyOn(window, "focus").mockImplementation(() => {});
+    window.pinkuAppOpen = false; // the app window is minimised
     const { unmount } = render(<App />);
     await press("Float over other apps");
     const click = (label) => act(async () => {
@@ -118,6 +119,7 @@ describe("finishing a task in the floating window", () => {
     expect(focus).toHaveBeenCalled();
     expect(pip.close).toHaveBeenCalled();
 
+    delete window.pinkuAppOpen;
     focus.mockRestore();
     unmount();
     frame.remove();

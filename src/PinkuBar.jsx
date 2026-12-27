@@ -21,6 +21,8 @@ const MESSAGE_EVERY = 3 * 60 * 1000; // while the timer runs
 const MESSAGE_FOR = 8 * 1000;
 const REWARD_FOR = 1500;
 const isDesktop = navigator.userAgent.includes("Electron");
+// The desktop app sets pinkuAppOpen (electron.cjs); browsers report it through visibility.
+const appIsOpen = () => window.pinkuAppOpen ?? document.visibilityState === "visible";
 
 export default function PinkuBar({ task, stepIndex, time, running, expired, canSkipTask, onStepDone, onSkipStep, onTaskDone, onSkipTask, onToggleTimer, onExtend, onOpenBuddy, onCheer }) {
   const [message, setMessage] = useState("");
@@ -39,10 +41,18 @@ export default function PinkuBar({ task, stepIndex, time, running, expired, canS
     const show = (event) => {
       if (!floating.current) return;
       setReward({ type: event.detail, id: Date.now() });
-      if (event.detail === "diamond") setFinished("reward");
+      // Only ask to go back when the app window is not open.
+      if (event.detail === "diamond" && !appIsOpen()) setFinished("reward");
     };
+    const dismiss = () => { if (appIsOpen()) setFinished(null); }; // came back to the app
     window.addEventListener("pinku-reward", show);
-    return () => window.removeEventListener("pinku-reward", show);
+    window.addEventListener("pinku-app-window", dismiss);
+    document.addEventListener("visibilitychange", dismiss);
+    return () => {
+      window.removeEventListener("pinku-reward", show);
+      window.removeEventListener("pinku-app-window", dismiss);
+      document.removeEventListener("visibilitychange", dismiss);
+    };
   }, []);
 
   useEffect(() => {

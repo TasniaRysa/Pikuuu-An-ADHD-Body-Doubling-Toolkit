@@ -54,6 +54,16 @@ function createWindow() {
     };
   });
 
+  // Tell the page whether the app window is open (not minimised or hidden).
+  const reportOpen = () => {
+    const open = main.isVisible() && !main.isMinimized();
+    main.webContents.executeJavaScript(
+      `window.pinkuAppOpen = ${open}; window.dispatchEvent(new Event("pinku-app-window"));`,
+    ).catch(() => {});
+  };
+  for (const name of ["minimize", "restore", "show", "hide"]) main.on(name, reportOpen);
+  main.webContents.on("did-finish-load", reportOpen);
+
   main.webContents.on("did-create-window", (bar) => {
     bar.setAlwaysOnTop(true, "screen-saver");
     bar.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });

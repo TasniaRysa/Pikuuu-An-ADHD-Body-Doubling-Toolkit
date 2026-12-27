@@ -37,21 +37,31 @@ const longGoalSchema = new mongoose.Schema({
 
 export const LongGoal = mongoose.models.LongGoal ?? mongoose.model("LongGoal", longGoalSchema);
 
+const AI_TIME_LIMIT = 120_000; // for the whole request, including the retry
+
 async function askAI(instructions, data) {
   const { OPENROUTER_API_KEY: key, OPENROUTER_MODEL: model } = process.env;
   if (!key || !model) throw new StepGenerationError("AI is not configured. You can add plan items yourself.");
-  try {
-    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model, messages: [{ role: "system", content: instructions }, { role: "user", content: JSON.stringify(data) }] }),
-    });
-   if (!response.ok) throw new Error(`OpenRouter ${response.status}: ${await response.text()}`);
-    const content = (await response.json()).choices[0].message.content;
-    return JSON.parse(content.replace(/```(json)?/g, "").trim());
-  } catch (error) {
-    console.error(error);
-    throw new StepGenerationError("The AI couldn't do that just now. Try again or add plan items yourself.", 502);
+  const signal = AbortSignal.timeout(AI_TIME_LIMIT);
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        signal,
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ model, messages: [{ role: "system", content: instructions }, { role: "user", content: JSON.stringify(data) }] }),
+      });
+      if (!response.ok) throw new Error(`OpenRouter ${response.status}: ${await response.text()}`);
+      const content = (await response.json()).choices?.[0]?.message?.content;
+      if (!content) throw new SyntaxError("The AI returned an empty reply.");
+      return JSON.parse(content.replace(/```(json)?/g, "").trim());
+    } catch (error) {
+      console.error(error);
+      if (signal.aborted) throw new StepGenerationError("The AI took longer than 2 minutes. Try again or add plan items yourself.", 504);
+      // A broken or empty reply often works on a second try.
+      if (error instanceof SyntaxError && attempt === 1) continue;
+      throw new StepGenerationError("The AI couldn't do that just now. Try again or add plan items yourself.", 502);
+    }
   }
 }
 
@@ -108,11 +118,15 @@ export function registerLongGoals(app, { requireAuth, asyncRoute, models }) {
     const goal = await findGoal(req, res);
     if (!goal) return;
     const result = await askAI(QUESTIONS_PROMPT, { goal: goal.title });
-    goal.questions = cleanTexts(result.questions).filter(Boolean);
-    goal.answers = [];
-    await goal.save();
-    res.json({ goal });
+    const fresh = await findGoal(req, res); // it may have changed while the AI was working
+    if (!fresh) return;
+    fresh.questions = cleanTexts(result.questions).filter(Boolean);
+    fresh.answers = [];
+    await fresh.save();
+    res.json({ goal: fresh });
   }));
+
+  const planning = new Set(); // goals whose plan is being built right now
 
   app.post("/api/long-goals/:goalId/plan", requireAuth, asyncRoute(async (req, res) => {
     const goal = await findGoal(req, res);
@@ -120,17 +134,29 @@ export function registerLongGoals(app, { requireAuth, asyncRoute, models }) {
     const { day, deadline } = req.body ?? {};
     if (goal.approved) return res.status(409).json({ error: "This plan is already approved." });
     if (!validDay(day) || !validDay(deadline) || deadline < day) return res.status(400).json({ error: "Pick a deadline that hasn't passed." });
-    goal.deadline = deadline;
-    goal.answers = cleanTexts(req.body.answers);
-    const result = await askAI(PLAN_PROMPT, {
-      goal: goal.title, today: day, deadline, daysAvailable: daysBetween(day, deadline) + 1,
-      answers: goal.questions.map((question, index) => ({ question, answer: goal.answers[index] ?? "" })),
-    });
-    const items = cleanItems(result.items);
-    if (!items) throw new StepGenerationError("The AI returned an unusable plan. Please try again.", 502);
-    goal.checkpoints = items.map(({ _id, ...item }) => item);
-    await goal.save();
-    res.json({ goal });
+    const id = String(goal._id);
+    if (planning.has(id)) return res.status(409).json({ error: "This plan is still being built. Please wait." });
+    planning.add(id);
+    try {
+      const answers = cleanTexts(req.body.answers);
+      const result = await askAI(PLAN_PROMPT, {
+        goal: goal.title, today: day, deadline, daysAvailable: daysBetween(day, deadline) + 1,
+        answers: goal.questions.map((question, index) => ({ question, answer: answers[index] ?? "" })),
+      });
+      const items = cleanItems(result.items);
+      if (!items) throw new StepGenerationError("The AI returned an unusable plan. Please try again.", 502);
+      // Save to a fresh copy: the goal may have been edited or deleted during the wait.
+      const fresh = await findGoal(req, res);
+      if (!fresh) return;
+      if (fresh.approved) return res.status(409).json({ error: "This plan is already approved." });
+      fresh.deadline = deadline;
+      fresh.answers = answers;
+      fresh.checkpoints = items.map(({ _id, ...item }) => item);
+      await fresh.save();
+      res.json({ goal: fresh });
+    } finally {
+      planning.delete(id);
+    }
   }));
 
   // Save the user's own edits. Existing items keep their progress; finished ones are kept.
