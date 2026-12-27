@@ -115,6 +115,18 @@ button { cursor: pointer; }
 .no-start-times { margin: 12px 0 0; color: #a58d9b; font-size: 9px; }
 .start-times-footnote { display: flex; align-items: center; gap: 5px; margin: 12px 0 0; color: #a58d9b; font-size: 8px; line-height: 1.5; }
 .start-times-footnote svg { flex: 0 0 auto; color: #d678a2; }
+.daily-tasks-view .view-heading { margin-bottom: 19px; }
+.daily-task-form { display: flex; flex-direction: column; gap: 9px; margin-bottom: 16px; padding: 19px; border: 1px solid #f0dce7; border-radius: 16px; background: #fff; box-shadow: 0 5px 17px #783c570c; }
+.daily-task-form > label { color: #805b71; font-size: 11px; font-weight: 700; }
+.daily-task-form > div { display: flex; align-items: flex-end; gap: 10px; }
+.daily-task-form textarea { flex: 1; min-height: 100px; padding: 10px; resize: vertical; border: 1px solid #efdee7; border-radius: 9px; outline: 0; color: #57384d; background: #fffafd; font: inherit; font-size: 11px; }
+.daily-task-form textarea:focus { border-color: #d58bb0; box-shadow: 0 0 0 3px #fae7f0; }
+.daily-task-form .primary-button { flex: 0 0 auto; }
+.daily-task-list { display: flex; flex-direction: column; gap: 9px; }
+.daily-task-row { min-height: 50px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid #f0e0e8; border-radius: 12px; color: #56394c; background: #fff; font: 700 12px 'Nunito', sans-serif; }
+.daily-task-row button { display: inline-flex; align-items: center; gap: 5px; padding: 6px 8px; border: 0; border-radius: 8px; color: #a54b79; background: #fff2f8; font: 700 9px 'DM Sans', sans-serif; }
+.daily-task-row button:hover { background: #f8e1ed; }
+.daily-tasks-note { margin: 12px 0 0; color: #a58d9b; font-size: 10px; line-height: 1.6; }
 .task-list { display: flex; flex-direction: column; gap: 12px; }
 .task-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 175px; gap: 13px; align-items: start; padding: 18px 20px; border: 1px solid #f0e0e8; border-radius: 15px; background: white; box-shadow: 0 4px 13px #70375208; }
 .task-check { width: 20px; height: 20px; display: grid; place-items: center; padding: 0; border: 1.5px solid #dfb4ca; border-radius: 7px; color: white; background: #fff; }
@@ -214,6 +226,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .work-controls { margin-top: 16px; }.timer-button { min-width: min(100%, 240px); min-height: 46px; }.work-controls > span { margin-top: 73px; font-size: 8px; }
   .content-view { padding-top: 29px; }.view-heading { align-items: flex-start; flex-direction: column; }.view-heading h1 { font-size: 24px; }.view-heading .primary-button { align-self: stretch; }
   .add-form { grid-template-columns: 1fr; }.add-form p { grid-column: auto; }
+  .daily-task-form > div { align-items: stretch; flex-direction: column; }.daily-task-form .primary-button { align-self: stretch; }
   .start-times-heading { align-items: flex-start; flex-direction: column; }.start-time-form { flex-wrap: wrap; }.start-time-form label { width: 100%; }.notification-permission { align-self: flex-start; }
   .task-row { padding: 15px 12px; gap: 9px; }.task-side { gap: 8px; }.task-name { white-space: normal; }.task-metadata { gap: 8px; }
   .reminder-toast { top: auto; right: 10px; bottom: 12px; width: calc(100vw - 82px); flex-wrap: wrap; }

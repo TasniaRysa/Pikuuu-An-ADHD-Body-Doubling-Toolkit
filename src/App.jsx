@@ -129,6 +129,8 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
   const [rewardLedger, setRewardLedger] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [dailyStartTimes, setDailyStartTimes] = useState([]);
+  const [dailyTasks, setDailyTasks] = useState([]);
+  const [draftDailyTasks, setDraftDailyTasks] = useState("");
   const [draftStartTime, setDraftStartTime] = useState("");
   const [timezone, setTimezone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
   const [notificationPermission, setNotificationPermission] = useState(
@@ -146,11 +148,12 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
     let current = true;
     setDataLoading(true);
     Promise.all([
-      apiRequest("/tasks"),
+      apiRequest(`/tasks?timezone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC")}`),
       apiRequest("/rewards"),
       apiRequest("/notifications"),
       apiRequest("/preferences"),
-    ]).then(([taskData, rewardData, notificationData, preferences]) => {
+      apiRequest("/daily-tasks"),
+    ]).then(([taskData, rewardData, notificationData, preferences, dailyTaskData]) => {
       if (!current) return;
       const nextTasks = taskData.tasks.map(fromApiTask);
       setTasks(nextTasks);
@@ -160,6 +163,7 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
       setRewardLedger(rewardData.rewards);
       setNotifications(notificationData.notifications);
       setDailyStartTimes(preferences.dailyStartTimes);
+      setDailyTasks(dailyTaskData.dailyTasks);
       if (preferences.timezone) setTimezone(preferences.timezone);
       setDataError("");
     }).catch((error) => {
@@ -520,6 +524,36 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
     if (await saveStartTimes(nextTimes)) setDraftStartTime("");
   }
 
+  async function addDailyTask(event) {
+    event.preventDefault();
+    const titles = draftDailyTasks.split("\n").map((title) => title.trim()).filter(Boolean);
+    if (!titles.length || !user?.id) return;
+    try {
+      const { dailyTasks: savedDailyTasks } = await apiRequest("/daily-tasks", { method: "POST", body: { titles } });
+      setDailyTasks((list) => [...list, ...savedDailyTasks]);
+      setDraftDailyTasks("");
+      const taskData = await apiRequest(
+        `/tasks?timezone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC")}`,
+      );
+      setTasks(taskData.tasks.map(fromApiTask));
+      setDataError("");
+      setMessage("Daily task saved. It will be on your task list each day.");
+    } catch (error) {
+      setDataError(error.message);
+    }
+  }
+
+  async function deleteDailyTask(dailyTask) {
+    try {
+      await apiRequest(`/daily-tasks/${dailyTask._id}`, { method: "DELETE" });
+      setDailyTasks((list) => list.filter((item) => item._id !== dailyTask._id));
+      setDataError("");
+      setMessage("Daily task removed. It won't be added again.");
+    } catch (error) {
+      setDataError(error.message);
+    }
+  }
+
   function requestNotificationPermission() {
     if (!("Notification" in window)) {
       setNotificationPermission("unsupported");
@@ -562,7 +596,10 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
   const longGoalRequest = (path, method, body) => apiRequest(`/long-goals${path}`, { method, body });
 
   async function reloadPlan() {
-    const [taskData, rewardData] = await Promise.all([apiRequest("/tasks"), apiRequest("/rewards")]);
+    const [taskData, rewardData] = await Promise.all([
+      apiRequest(`/tasks?timezone=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC")}`),
+      apiRequest("/rewards"),
+    ]);
     setTasks(taskData.tasks.map(fromApiTask));
     setRewardLedger(rewardData.rewards);
   }
@@ -589,6 +626,7 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
               <button className="login-task-later" onClick={() => setShowTaskPrompt(false)}>Maybe later</button>
             </section>}
           </div>
+          <button className={`rail-button ${view === "daily" ? "selected" : ""}`} aria-label="Daily tasks" title="Daily tasks" aria-current={view === "daily" ? "page" : undefined} onClick={() => setView("daily")}><Clock3 size={22} /></button>
           <button className={`rail-button ${view === "goals" ? "selected" : ""}`} aria-label="Long-term targets" title="Long-term targets" aria-current={view === "goals" ? "page" : undefined} onClick={() => setView("goals")}><CalendarDays size={22} /></button>
           <button className={`rail-button ${view === "stats" ? "selected" : ""}`} aria-label="Stats" title="Stats" aria-current={view === "stats" ? "page" : undefined} onClick={() => setView("stats")}><BarChart3 size={22} /></button>
         </div>
@@ -696,6 +734,29 @@ function App({ user, onLogout, showLoginTaskPrompt = false }) {
         )}
 
         {user?.id && <LongGoals visible={view === "goals"} ready={!dataLoading} finishedKey={tasks.filter((task) => task.completed).length} call={longGoalRequest} onPlanChange={reloadPlan} />}
+        {view === "daily" && (
+          <section className="content-view daily-tasks-view" aria-label="Daily tasks">
+            <div className="view-heading">
+              <div><span className="overline"><Clock3 size={14} /> YOUR DAILY ROUTINE</span><h1>Daily tasks</h1><p>Add daily tasks at once so you won’t have to add them every day.</p></div>
+            </div>
+            {!user?.id
+              ? <p className="daily-tasks-note">Sign in to save daily tasks to your account.</p>
+              : <>
+                <form className="daily-task-form" onSubmit={addDailyTask}>
+                  <label htmlFor="daily-task-titles">What should be on your list every day? Add one task per line.</label>
+                  <div><textarea id="daily-task-titles" maxLength={12000} placeholder={"3 meals\nBrushing\nShower"} rows={4} value={draftDailyTasks} onChange={(event) => setDraftDailyTasks(event.target.value)} />
+                    <button className="primary-button" type="submit" disabled={!draftDailyTasks.trim()}><Plus size={16} /> Add daily tasks</button></div>
+                </form>
+                {dailyTasks.length
+                  ? <div className="daily-task-list" aria-label="Saved daily tasks">{dailyTasks.map((dailyTask) => <article className="daily-task-row" key={dailyTask._id}>
+                    <span>{dailyTask.title}</span>
+                    <button type="button" aria-label={`Remove daily task ${dailyTask.title}`} onClick={() => deleteDailyTask(dailyTask)}><X size={16} /> Remove</button>
+                  </article>)}</div>
+                  : <p className="daily-tasks-note">No daily tasks saved yet. Add one and it will appear in your task list each day.</p>}
+                <p className="daily-tasks-note">Removing a daily task stops future repeats. Delete its task-list entry to remove it for today only.</p>
+              </>}
+          </section>
+        )}
         {view === "tasks" && (
           <section className="content-view" aria-label="Task list">
             <div className="view-heading">
