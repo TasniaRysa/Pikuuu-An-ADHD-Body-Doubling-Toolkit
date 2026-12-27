@@ -304,8 +304,21 @@ export function createApp({
     return res.sendStatus(204);
   }));
 
+  app.post("/api/tasks/preview-steps", requireAuth, asyncRoute(async (req, res) => {
+    const { title, estimatedMinutes } = req.body ?? {};
+    if (typeof title !== "string" || !title.trim() || title.trim().length > 240) {
+      return res.status(400).json({ error: "Enter a task title of at most 240 characters." });
+    }
+    if (!Number.isInteger(estimatedMinutes) || estimatedMinutes < 1 || estimatedMinutes > 1440) {
+      return res.status(400).json({ error: "Time needed must be a whole number from 1 to 1440 minutes." });
+    }
+    const steps = normalizeSteps(await stepGenerator({ title: title.trim(), estimatedMinutes }));
+    if (!steps) throw new StepGenerationError("AI returned invalid task steps. Please try again.", 502);
+    return res.json({ steps });
+  }));
+
   app.post("/api/tasks", requireAuth, asyncRoute(async (req, res) => {
-    const { title, priority, priorityStars, deadline, estimatedMinutes, steps } = req.body ?? {};
+    const { title, priority, priorityStars, deadline, estimatedMinutes, steps, stepsSource } = req.body ?? {};
     if (priorityStars !== undefined && (!Number.isInteger(priorityStars) || priorityStars < 1 || priorityStars > 5)) {
       return res.status(400).json({ error: "Priority stars must be a whole number from 1 to 5." });
     }
@@ -327,7 +340,9 @@ export function createApp({
       deadline: deadline || null,
       estimatedMinutes,
       steps: savedSteps,
-      stepsSource: Array.isArray(steps) && steps.length > 0 ? "manual" : "ai",
+      stepsSource: Array.isArray(steps) && steps.length > 0
+        ? (stepsSource === "ai" ? "ai" : "manual")
+        : "ai",
     });
     return res.status(201).json({ task });
   }));

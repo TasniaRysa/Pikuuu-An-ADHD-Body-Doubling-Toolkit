@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App.jsx";
 
@@ -9,8 +9,102 @@ function jsonResponse(payload) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Pinku signed-in persistence", () => {
-  it("sends task details without placeholder steps so the backend generates them", async () => {
+  it("saves a task without a breakdown using its title as the only step", async () => {
     const fetchMock = vi.fn((url, options = {}) => {
+      if (url === "/api/tasks" && options.method === "POST") {
+        return Promise.resolve(jsonResponse({ task: {
+          _id: "task-brush",
+          title: "Brush",
+          estimatedMinutes: 5,
+          deadline: null,
+          priority: "Normal",
+          priorityStars: 3,
+          completed: false,
+          steps: [{ _id: "step-brush", title: "Brush", completed: false }],
+        } }));
+      }
+      if (url.startsWith("/api/tasks")) return Promise.resolve(jsonResponse({ tasks: [] }));
+      if (url === "/api/daily-tasks") return Promise.resolve(jsonResponse({ dailyTasks: [] }));
+      if (url === "/api/rewards") return Promise.resolve(jsonResponse({ rewards: [] }));
+      if (url === "/api/notifications") return Promise.resolve(jsonResponse({ notifications: [] }));
+      if (url === "/api/preferences") return Promise.resolve(jsonResponse({ dailyStartTimes: [], timezone: "UTC" }));
+      throw new Error(`Unexpected request: ${options.method} ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App user={{ id: "user-1", featureTourCompleted: true }} onLogout={() => {}} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Task list" }));
+    fireEvent.click(screen.getByRole("button", { name: /add a task/i }));
+    fireEvent.change(screen.getByPlaceholderText(/any task you want/i), { target: { value: "Brush" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save task" }));
+
+    expect(await screen.findByRole("button", { name: "Brush", exact: true })).toBeInTheDocument();
+    expect(screen.getByText("Brush", { selector: ".step-edit" })).toBeInTheDocument();
+    const createCall = fetchMock.mock.calls.find(([url, options]) => url === "/api/tasks" && options?.method === "POST");
+    expect(JSON.parse(createCall[1].body).steps).toEqual([{ title: "Brush" }]);
+    expect(fetchMock.mock.calls.some(([url]) => url === "/api/tasks/preview-steps")).toBe(false);
+  });
+
+  it("previews automatically generated steps and waits for explicit save", async () => {
+    let resolveSave;
+    const savingResponse = new Promise((resolve) => { resolveSave = resolve; });
+    const fetchMock = vi.fn((url, options = {}) => {
+      if (url === "/api/tasks/preview-steps" && options.method === "POST") {
+        return Promise.resolve(jsonResponse({ steps: [{ title: "Open a blank page" }] }));
+      }
+      if (url === "/api/tasks" && options.method === "POST") return savingResponse;
+      if (url.startsWith("/api/tasks")) return Promise.resolve(jsonResponse({ tasks: [] }));
+      if (url === "/api/daily-tasks") return Promise.resolve(jsonResponse({ dailyTasks: [] }));
+      if (url === "/api/rewards") return Promise.resolve(jsonResponse({ rewards: [] }));
+      if (url === "/api/notifications") return Promise.resolve(jsonResponse({ notifications: [] }));
+      if (url === "/api/preferences") return Promise.resolve(jsonResponse({ dailyStartTimes: [], timezone: "UTC" }));
+      throw new Error(`Unexpected request: ${options.method} ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App user={{ id: "user-1", featureTourCompleted: true }} onLogout={() => {}} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Task list" }));
+    fireEvent.click(screen.getByRole("button", { name: /add a task/i }));
+    fireEvent.change(screen.getByPlaceholderText(/any task you want/i), { target: { value: "Write a note" } });
+    expect(screen.getByRole("button", { name: "Save task" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Break the steps automatically" })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Break the steps manually" }));
+    expect(screen.getByRole("button", { name: "Break the steps manually" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Your own steps, one per line")).toBeRequired();
+    fireEvent.click(screen.getByRole("button", { name: "Break the steps automatically" }));
+    expect(screen.queryByLabelText("Your own steps, one per line")).not.toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "Preview of automatic task steps" })).toHaveTextContent("Open a blank page");
+    expect(fetchMock).toHaveBeenCalledWith("/api/tasks/preview-steps", expect.objectContaining({ method: "POST" }));
+    expect(fetchMock.mock.calls.some(([url, options]) => url === "/api/tasks" && options?.method === "POST")).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save task" }));
+    expect(screen.getByText("Saving your task…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Saving task…" })).toBeDisabled();
+
+    await act(async () => resolveSave(jsonResponse({ task: {
+      _id: "task-saved",
+      title: "Write a note",
+      estimatedMinutes: 20,
+      deadline: null,
+      priority: "Normal",
+      priorityStars: 3,
+      completed: false,
+      steps: [{ _id: "step-saved", title: "Open a blank page", completed: false }],
+    } })));
+
+    expect(await screen.findByRole("button", { name: "Write a note", exact: true })).toBeInTheDocument();
+    expect(screen.queryByText("Saving your task…")).not.toBeInTheDocument();
+  });
+
+  it("saves the reviewed automatic steps without requesting generation a second time", async () => {
+    const fetchMock = vi.fn((url, options = {}) => {
+      if (url === "/api/tasks/preview-steps" && options.method === "POST") {
+        return Promise.resolve(jsonResponse({ steps: [
+          { title: "Fill the watering can" },
+          { title: "Water one plant" },
+          { title: "Put the can away" },
+        ] }));
+      }
       if (url === "/api/tasks" && options.method === "POST") {
         return Promise.resolve(jsonResponse({
           task: {
@@ -43,12 +137,18 @@ describe("Pinku signed-in persistence", () => {
     fireEvent.click(screen.getByRole("button", { name: /add a task/i }));
     fireEvent.change(screen.getByPlaceholderText(/any task you want/i), { target: { value: "Water the plants" } });
     fireEvent.change(screen.getByLabelText("Time needed in minutes"), { target: { value: "8" } });
+    fireEvent.click(screen.getByRole("button", { name: "Break the steps automatically" }));
+    await screen.findByRole("list", { name: "Preview of automatic task steps" });
     fireEvent.click(screen.getByRole("button", { name: /save task/i }));
 
     await screen.findByRole("button", { name: "Water the plants", exact: true });
     const createCall = fetchMock.mock.calls.find(([url, options]) => url === "/api/tasks" && options?.method === "POST");
     expect(createCall).toBeTruthy();
-    expect(createCall[1].body).not.toContain('"steps"');
+    expect(JSON.parse(createCall[1].body)).toMatchObject({
+      steps: [{ title: "Fill the watering can" }, { title: "Water one plant" }, { title: "Put the can away" }],
+      stepsSource: "ai",
+    });
+    expect(fetchMock.mock.calls.filter(([url]) => url === "/api/tasks/preview-steps")).toHaveLength(1);
   });
 
   it("loads the signed-in user's tasks and saves completed steps through the API", async () => {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  BarChart3, Bell, CalendarDays, Check, CheckCircle2, Clock3, Coins, Gem, Heart, ListTodo, Star,
+  BarChart3, Bell, CalendarDays, Check, CheckCircle2, Clock3, Coins, Gem, Heart, ListTodo, LoaderCircle, Star,
   Pause, Play, Plus, Sparkles, X,
 } from "lucide-react";
 import mascot from "../assets/character_polished.png";
@@ -116,11 +116,14 @@ function App({ user, onLogout }) {
   const [running, setRunning] = useState(false);
   const [expired, setExpired] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [savingTask, setSavingTask] = useState(false);
   const [tourDismissed, setTourDismissed] = useState(false);
   const [draftTitle, setDraftTitle] = useState("");
   const [draftMinutes, setDraftMinutes] = useState("20");
   const [draftDeadline, setDraftDeadline] = useState("");
-  const [draftManual, setDraftManual] = useState(false);
+  const [draftBreakdown, setDraftBreakdown] = useState("");
+  const [draftPreview, setDraftPreview] = useState(null);
+  const [generatingSteps, setGeneratingSteps] = useState(false);
   const [draftSteps, setDraftSteps] = useState("");
   const [message, setMessage] = useState("");
   const [reminderToast, setReminderToast] = useState("");
@@ -349,13 +352,33 @@ function App({ user, onLogout }) {
 
   async function addTask(event) {
     event.preventDefault();
+    if (savingTask || generatingSteps) return;
     const title = draftTitle.trim();
     if (!title) return;
-    const duration = Math.max(1, Number(draftMinutes) || 20);
+    const duration = Number(draftMinutes);
+    if (!Number.isInteger(duration) || duration < 1 || duration > 1440) {
+      setDataError("Time needed must be a whole number from 1 to 1440 minutes.");
+      return;
+    }
     const date = draftDeadline ? new Date(draftDeadline) : null;
-    const ownSteps = draftManual ? toStepTitles(draftSteps) : [];
+    const ownSteps = draftBreakdown === "manual" ? toStepTitles(draftSteps) : [];
+    const automaticPreview = draftBreakdown === "automatic"
+      && draftPreview?.title === title
+      && draftPreview?.duration === duration
+      ? draftPreview.steps
+      : [];
+    const taskSteps = draftBreakdown === "manual"
+      ? ownSteps
+      : draftBreakdown === "automatic"
+        ? automaticPreview
+        : [title];
+    if (!taskSteps.length) {
+      setDataError("Add at least one manual step or generate the automatic step preview before saving.");
+      return;
+    }
     let task;
     if (user?.id) {
+      setSavingTask(true);
       try {
         const { task: savedTask } = await apiRequest("/tasks", {
           method: "POST",
@@ -366,7 +389,8 @@ function App({ user, onLogout }) {
             deadline: date?.toISOString() ?? null,
             priority: "Normal",
             priorityStars: 3,
-            ...(ownSteps.length ? { steps: ownSteps.map((step) => ({ title: step })) } : {}),
+            steps: taskSteps.map((step) => ({ title: step })),
+            ...(draftBreakdown && { stepsSource: draftBreakdown === "automatic" ? "ai" : "manual" }),
           },
         });
         task = fromApiTask(savedTask);
@@ -374,6 +398,8 @@ function App({ user, onLogout }) {
       } catch (error) {
         setDataError(error.message);
         return;
+      } finally {
+        setSavingTask(false);
       }
     } else {
       const id = Math.max(...tasks.map((task) => task.id), 0) + 1;
@@ -383,8 +409,8 @@ function App({ user, onLogout }) {
         deadlineOrder: date?.getTime() ?? Number.MAX_SAFE_INTEGER,
         priority: "Normal",
         priorityStars: 3,
-        steps: ownSteps.length ? ownSteps : getGuestFallbackSteps(title),
-        stepsSource: ownSteps.length ? "manual" : undefined,
+        steps: taskSteps,
+        ...(draftBreakdown && { stepsSource: draftBreakdown === "manual" ? "manual" : "ai" }),
         done: [],
         completed: false,
       };
@@ -395,10 +421,46 @@ function App({ user, onLogout }) {
     setDraftTitle("");
     setDraftMinutes("20");
     setDraftDeadline("");
-    setDraftManual(false);
+    setDraftBreakdown("");
+    setDraftPreview(null);
     setDraftSteps("");
     setAdding(false);
     setMessage("Saved for later. You did the remembering part!");
+  }
+
+  async function chooseAutomaticBreakdown() {
+    const title = draftTitle.trim();
+    if (!title || generatingSteps || savingTask) return;
+    const duration = Number(draftMinutes);
+    if (!Number.isInteger(duration) || duration < 1 || duration > 1440) {
+      setDataError("Time needed must be a whole number from 1 to 1440 minutes.");
+      return;
+    }
+    setDraftBreakdown("automatic");
+    setDraftSteps("");
+    setDraftPreview(null);
+    setGeneratingSteps(true);
+    setDataError("");
+    try {
+      const steps = user?.id
+        ? (await apiRequest("/tasks/preview-steps", {
+          method: "POST",
+          body: { title, estimatedMinutes: duration },
+        })).steps.map((step) => step.title)
+        : getGuestFallbackSteps(title);
+      setDraftPreview({ title, duration, steps });
+    } catch (error) {
+      setDataError(error.message);
+    } finally {
+      setGeneratingSteps(false);
+    }
+  }
+
+  function chooseManualBreakdown() {
+    if (generatingSteps || savingTask) return;
+    setDraftBreakdown("manual");
+    setDraftPreview(null);
+    setDataError("");
   }
 
   async function updatePriority(taskId, priorityStars) {
@@ -781,19 +843,31 @@ function App({ user, onLogout }) {
               <p className="start-times-footnote"><Heart size={13} /> Times use {timezone}. Notifications arrive only while Pinku is open; timer stays off until you start it.</p>
               {!user?.id && <p className="start-times-footnote">Sign in to keep these reminder times with your account.</p>}
             </section>
-            {adding && <form className="add-form" onSubmit={addTask}>
-              <label>What’s on your mind?<input autoFocus placeholder="Any task you want to remember…" value={draftTitle} onChange={(event) => setDraftTitle(event.target.value)} /></label>
-              <label>Time needed (minutes)<input aria-label="Time needed in minutes" type="number" min="1" value={draftMinutes} onChange={(event) => setDraftMinutes(event.target.value)} /></label>
+            {adding && <form className="add-form" aria-busy={savingTask || generatingSteps} onSubmit={addTask}>
+                           <label>What’s on your mind?<input autoFocus required maxLength={240} disabled={savingTask || generatingSteps} placeholder="Any task you want to remember…" value={draftTitle} onChange={(event) => { setDraftTitle(event.target.value); setDraftPreview(null); }} /></label>
+                           <label>Time needed (minutes)<input aria-label="Time needed in minutes" disabled={savingTask || generatingSteps} type="number" min="1" max="1440" value={draftMinutes} onChange={(event) => { setDraftMinutes(event.target.value); setDraftPreview(null); }} /></label>
                            <div className="deadline-field">
-                <label>Real deadline (optional)<input aria-label="Real deadline" type="date" value={draftDeadline.slice(0, 10)} onChange={(event) => setDraftDeadline(event.target.value ? `${event.target.value}T${draftDeadline.slice(11) || "23:59"}` : "")} /></label>
-                <TimeSelect label="Deadline time" disabled={!draftDeadline} value={draftDeadline.slice(11)} onChange={(time) => setDraftDeadline(`${draftDeadline.slice(0, 10)}T${time}`)} />
+                <label>Real deadline (optional)<input aria-label="Real deadline" disabled={savingTask} type="date" value={draftDeadline.slice(0, 10)} onChange={(event) => setDraftDeadline(event.target.value ? `${event.target.value}T${draftDeadline.slice(11) || "23:59"}` : "")} /></label>
+                <TimeSelect label="Deadline time" disabled={savingTask || !draftDeadline} value={draftDeadline.slice(11)} onChange={(time) => setDraftDeadline(`${draftDeadline.slice(0, 10)}T${time}`)} />
               </div>
-              <button className="primary-button" type="submit"><Plus size={16} /> Save task</button>
+                           <button className="primary-button" type="submit" disabled={savingTask || generatingSteps || (draftBreakdown === "manual" && !toStepTitles(draftSteps).length) || (draftBreakdown === "automatic" && (!draftPreview?.steps?.length || draftPreview.title !== draftTitle.trim() || draftPreview.duration !== Number(draftMinutes)))}><Plus size={16} /> {savingTask ? "Saving task…" : "Save task"}</button>
               <div className="manual-offer">
-                <span>We break your big tasks automatically, want to break them manually?</span>
-                <button type="button" aria-pressed={draftManual} onClick={() => setDraftManual((value) => !value)}>{draftManual ? "Use automatic steps" : "Yes"}</button>
-                {draftManual && <textarea aria-label="Your own steps, one per line" placeholder="One tiny step per line" rows={4} value={draftSteps} onChange={(event) => setDraftSteps(event.target.value)} />}
+                <span>How should Pinku break this task down?</span>
+                <div className="breakdown-options">
+                               <button type="button" className={draftBreakdown === "automatic" ? "selected" : ""} aria-pressed={draftBreakdown === "automatic"} disabled={savingTask || generatingSteps || !draftTitle.trim()} onClick={chooseAutomaticBreakdown}>Break the steps automatically</button>
+                               <button type="button" className={draftBreakdown === "manual" ? "selected" : ""} aria-pressed={draftBreakdown === "manual"} disabled={savingTask || generatingSteps} onClick={chooseManualBreakdown}>Break the steps manually</button>
+                </div>
+                             {draftBreakdown === "automatic" && <div className="step-preview" aria-live="polite">
+                               {generatingSteps
+                                 ? <p role="status"><LoaderCircle size={18} className="loading-spinner" /> Pinku is breaking this task into steps…</p>
+                                 : draftPreview?.steps?.length
+                                   ? <ol aria-label="Preview of automatic task steps">{draftPreview.steps.map((step, index) => <li key={`${index}-${step}`}>{step}</li>)}</ol>
+                                   : <p>Choose automatic steps to generate a preview before saving.</p>}
+                               {draftPreview?.steps?.length > 0 && !generatingSteps && <button type="button" disabled={savingTask} onClick={chooseAutomaticBreakdown}>Regenerate steps</button>}
+                             </div>}
+                             {draftBreakdown === "manual" && <textarea aria-label="Your own steps, one per line" required placeholder="One tiny step per line" rows={4} value={draftSteps} disabled={savingTask} onChange={(event) => setDraftSteps(event.target.value)} />}
               </div>
+                           {savingTask && <p className="task-save-status" role="status"><LoaderCircle size={20} className="loading-spinner" /> Saving your task…</p>}
               <p><Heart size={13} /> Your timer is a gentle artificial deadline. No real deadline needed.</p>
             </form>}
             <div className="task-list">

@@ -311,13 +311,46 @@ describe("Pinku authentication and user data", () => {
     expect(stepGenerator).toHaveBeenCalledTimes(1);
   });
 
+  it("previews generated steps without saving a task and persists that preview without regenerating", async () => {
+    const user = await signup("step-preview@example.com");
+
+    const preview = await request("/api/tasks/preview-steps", {
+      method: "POST",
+      cookie: user.cookie,
+      body: { title: "Write a short letter", estimatedMinutes: 18 },
+    });
+    expect(preview.response.status).toBe(200);
+    expect(preview.payload.steps.map((step) => step.title)).toEqual([
+      "Open the task file",
+      "Complete the first tiny part",
+      "Check the task is started",
+    ]);
+    expect(models.tasks).toHaveLength(0);
+    expect(stepGenerator).toHaveBeenCalledTimes(1);
+
+    const saved = await request("/api/tasks", {
+      method: "POST",
+      cookie: user.cookie,
+      body: {
+        title: "Write a short letter",
+        estimatedMinutes: 18,
+        steps: preview.payload.steps.map(({ title }) => ({ title })),
+        stepsSource: "ai",
+      },
+    });
+    expect(saved.response.status).toBe(201);
+    expect(saved.payload.task.steps.map((step) => step.title)).toEqual(preview.payload.steps.map((step) => step.title));
+    expect(saved.payload.task.stepsSource).toBe("ai");
+    expect(stepGenerator).toHaveBeenCalledTimes(1);
+  });
+
   it("returns a clear error and does not save a task when step generation fails", async () => {
     const user = await signup("step-error@example.com");
     stepGenerator.mockRejectedValueOnce(
       new StepGenerationError("AI step generation is rate-limited. Please try again later."),
     );
 
-    const result = await request("/api/tasks", {
+    const result = await request("/api/tasks/preview-steps", {
       method: "POST",
       cookie: user.cookie,
       body: { title: "Write a short letter", estimatedMinutes: 18 },

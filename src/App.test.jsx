@@ -31,10 +31,27 @@ describe("Pinku navigation and work flow", () => {
     fireEvent.click(screen.getByRole("button", { name: /add a task/i }));
     fireEvent.change(screen.getByPlaceholderText(/any task you want/i), { target: { value: "Water the plant" } });
     fireEvent.change(screen.getByLabelText("Time needed in minutes"), { target: { value: "8" } });
+    fireEvent.click(screen.getByRole("button", { name: "Break the steps automatically" }));
+    expect(screen.getByRole("list", { name: "Preview of automatic task steps" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Water the plant", exact: true })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /save task/i }));
     expect(screen.getByRole("button", { name: "Water the plant", exact: true })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Work with Pinku", exact: true }));
     expect(screen.getByRole("heading", { name: "Gather the watering supplies" })).toBeInTheDocument();
+  });
+
+  it("saves a task without a breakdown using its title as the only step", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Task list" }));
+    fireEvent.click(screen.getByRole("button", { name: /add a task/i }));
+    fireEvent.change(screen.getByPlaceholderText(/any task you want/i), { target: { value: "Brush" } });
+
+    expect(screen.getByRole("button", { name: "Save task" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Save task" }));
+
+    expect(screen.getByRole("button", { name: "Brush", exact: true })).toBeInTheDocument();
+    expect(screen.getByText("Brush", { selector: ".step-edit" })).toBeInTheDocument();
+    expect(screen.getByText("0/1 steps")).toBeInTheDocument();
   });
 
   it("guides a new signed-in user through the features and saves completion", async () => {

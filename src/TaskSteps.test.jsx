@@ -9,8 +9,8 @@ function addOwnTask(steps) {
   click("Task list");
   click(/add a task/i);
   fireEvent.change(screen.getByPlaceholderText(/any task you want/i), { target: { value: "Big job" } });
-  expect(screen.getByText("We break your big tasks automatically, want to break them manually?")).toBeInTheDocument();
-  click("Yes");
+  expect(screen.getByText("How should Pinku break this task down?")).toBeInTheDocument();
+  click("Break the steps manually");
   fireEvent.change(screen.getByLabelText("Your own steps, one per line"), { target: { value: steps.join("\n") } });
   click(/save task/i);
 }
