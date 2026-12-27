@@ -2,12 +2,13 @@
 
 **Big things begin with one tiny step.**
 
-Pinku is a full-stack productivity and body-doubling application designed to make task initiation and follow-through more manageable. It combines a focused workspace, an interactive companion, AI-assisted task breakdown, recurring routines, long-term goal planning, and a reward system.
+Pinku is a full-stack productivity and body-doubling application designed to implement common ADHD execution dysfunction coping mechanisms such as make task initiation and follow-through more manageable. It combines a focused workspace, an interactive companion, AI-assisted task breakdown, recurring routines, long-term goal planning, and a reward system.
 
 Instead of treating a task as one large activity, Pinku helps users divide it into smaller actions, focus on the next step, and track progress over time.
 
 **Repository:** https://github.com/TasniaRysa/Pikuuu-An-ADHD-Body-Doubling-Toolkit
-**Live link:** 
+**Live link:** https://piku-finall.vercel.app/
+**Demonstration video:** https://drive.google.com/file/d/1nEu3WX3g--mSOLWlQWf6_v0fSMvtMpFF/view
 
 ---
 
@@ -15,7 +16,7 @@ Instead of treating a task as one large activity, Pinku helps users divide it in
 
 ### The Problem
 
-A task can become difficult to start when it is vague, large, or consists of multiple actions. Traditional to-do lists mainly record what needs to be done, but do not necessarily help users determine where to start or how to maintain focus.
+A task can become difficult for ADHD people to start when it is vague, large, or consists of multiple actions. Traditional to-do lists mainly record what needs to be done, but for neurodivergent people task breaking and making the first step is a major hurdle. they also struggle to work alone
 
 This creates a gap between knowing that something needs to be done and actually beginning it.
 
@@ -25,7 +26,7 @@ Long-term goals introduce another challenge: they need to be translated into rea
 
 Pinku turns task management into a guided, step-by-step workflow.
 
-- **Task decomposition:** Break large tasks into smaller, actionable steps.
+- **Task decomposition:** Break large tasks into smaller, actionable steps. First steps are always simple.
 - **Body doubling:** Keep an interactive companion visible while working.
 - **Focused execution:** Use a task-linked countdown timer and focus-session tracking.
 - **Long-term planning:** Convert goals into checkpoints and recurring daily tasks.
@@ -532,36 +533,22 @@ The repository currently includes the Electron runtime entry point. Packaged ins
 
 https://github.com/TasniaRysa/Pikuuu-An-ADHD-Body-Doubling-Toolkit
 
-Screenshots and a hosted application demonstration can be added here.
 
-Recommended screenshots:
 
-1. Sign-up and login interface.
-2. Work with Pinku workspace.
-3. Task list and tiny-step breakdown.
-4. AI-generated task preview.
-5. Long-term goal planning.
-6. Floating companion and reward animation.
-7. Stats and rewards view.
-
-A short demonstration video should ideally show:
-
-- Creating an account.
-- Creating a task.
-- Generating or manually adding tiny steps.
-- Starting a focus session.
-- Completing a tiny step.
-- Receiving a coin or diamond animation.
-- Creating a long-term goal.
-- Reloading the application and verifying persistence.
-
----
 
 ## 9. AI Development Experience — Code0
 
 Code0 was used as an implementation assistant through its VS Code extension during Pinku's development.
 
 It supported implementation, debugging, code organisation, and iterative improvements across the frontend and backend.
+
+tasks done by code0
+
+1. UI design implementation
+2. creating my determined db
+3. endpoints writing coherent to db
+4. UI revision to make it user friendly
+5. writing test codes
 
 **The product planning and technical direction were defined by me.**
 
